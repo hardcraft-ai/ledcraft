@@ -16,10 +16,25 @@ Read first: [docs/wiring.md](../../docs/wiring.md) (drivers, pull-downs, heat, s
 - **First lamp, no board of one's own:** LEDs on ready-made aluminium stars, screwed or glued to a heatsink at the places in `leds.csv`, LDD-H
   kind of driver modules, a Pico 2 W. `"driver": "pwm"`, `mA` = the module's current. A star is about 2 cm wide: set
   `"emitter_pitch": 2.1` so that the clusters have room, and run the design again.
-- **An LED board of one's own:** `leds.csv` has every LED's place in mm, string and order in it. One copper layer on aluminium: nothing crosses,
-  so route each string as a chain in the given order and reorder where it helps. Heat goes through the board; no vias. PCBCraft's skills
-  take it from there: `schematic`, `new-board`, `pcbcraft`. The driver board is a separate ordinary FR4 board.
+- **A board of one's own:** `node tools/ledcraft.mjs board design.json kicad` makes a whole KiCad project, placed and routed: LEDs, drivers, Pico and supply
+  on two-layer aluminium. See "The board" below.
 - **Into an old lamp's case:** its opening as the lamp's place. Take the old ballast, igniter and all mains parts out; the new supply stays outside.
+
+## The board
+
+Read [hw/README.md](../../hw/README.md) first: what each part is there for, and what is missing. It takes `"driver": "pwm"` and a current the
+driver module is made for (300, 350, 500, 600, 700 or 1000 mA).
+
+1. `node tools/ledcraft.mjs board design.json kicad`. Every line with `WRONG` is mended in the design, and the board made again.
+2. **Supply:** 10 to 24 V gives two round jacks, either polarity, and 5 V made on the board. More gives wire pads. For an old laptop supply:
+   `"supply": 19`, and compare the amperes in `kicad/README.md` with the supply's label.
+3. **The LED chosen decides the pads.** Hold its data sheet against `LED_3535`: size, which side is +, and that the heat pad is not joined to
+   either. If they differ, change `PRINTS.led` in `designer/board.js` and make the board again.
+4. **Changes by hand or with PCBCraft:** the folder of a packed ZIP is laid out as PCBCraft has its projects. Put it into the user's workspace
+   (`pcbcraft home` tells where) and use its name: `pcbcraft check NAME`, `pcbcraft move`, `pcbcraft route`. LEDs are moved in the design, not on the
+   board. A new board from the design overwrites the old one: agree with the user first.
+5. **Before ordering:** fill the zones, run KiCad's checks, have someone review it, and ask the maker whether two layers on aluminium, the vias and
+   the size are possible. Say that no such board has been built yet.
 
 ## Choose the controller
 

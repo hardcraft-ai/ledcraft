@@ -23,6 +23,7 @@ Two or three questions at a time, in the user's own words, and take what they al
    more than anything else.
 4. **How high can the lamp hang**, and is there a cover glass?
 5. **What light have they had until now?** It decides the slow start.
+6. **Is there a power supply already?** An old laptop's (19 V, 65 to 90 W) runs a small lamp: `"supply": 19`, the lowest voltage it will get.
 
 Take defaults for the rest and say which you took.
 
@@ -40,8 +41,8 @@ Only what differs from the defaults (`node tools/ledcraft.mjs presets` lists eve
 }
 ```
 
-Presets: `reef-sps`, `reef-lps`, `reef-soft`, `planted-high`, `planted-low`, `fish-only`. Shapes: `rect`, `corner`, `bow`, `round`,
-`ell`; any other as `"outline": [[x, y], …]` in cm. No cover glass: `"cover": 1`. Brown water from wood: `"tint": 1` or more.
+Presets: `reef-sps`, `reef-lps`, `reef-soft`, `planted-high`, `planted-low`, `fish-only`. Shapes: `rect`, `trapezoid` (`width` in front, `back`), `corner`,
+`bow`, `round`, `ell`; any other as `"outline": [[x, y], …]` in cm. No cover glass: `"cover": 1`. Brown water from wood: `"tint": 1` or more.
 
 ## 3. Run it, read the notes, mend
 
@@ -66,8 +67,8 @@ a small table rather than describing them.
 ## 4. Show it
 
 Give the user the link from `link`: the design is inside the address and is not sent to any server. Tell them what to try: turn the tank, slide
-the depth, drag the clusters over the corals, play the day. When they have changed it, they give you back the link or the design file; go on
-from that. The part after `#` is the design as base64url JSON.
+the depth, drag the clusters over the corals, play the day. When they have changed it, they give you back the link, the design file, the ZIP or the
+KiCad board: the tool reads each of them. The part after `#` is the design as base64url JSON.
 
 ## 5. Choose real LEDs
 
@@ -78,8 +79,8 @@ remembers parts, if the user has it.
 
 ## 6. Hand over
 
-`node tools/ledcraft.mjs files design.json out` writes the LED places, the strings and the controller's settings. Go on with
-the `ledcraft-build` skill.
+`node tools/ledcraft.mjs files design.json out` writes the LED places, the strings and the controller's settings. `pack` puts
+everything in one ZIP. Go on with the `ledcraft-build` skill.
 
 ## Say this about living things
 

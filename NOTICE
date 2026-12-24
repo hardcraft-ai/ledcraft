@@ -1,0 +1,8 @@
+LedCraft
+Copyright 2026 the LedCraft contributors (hardcraft.ai)
+
+This product includes PCBCraft (https://github.com/hardcraft-ai/pcbcraft), Copyright 2026 the PCBCraft contributors,
+under the Apache License 2.0: designer/pcbcraft.wasm is its engine compiled to WebAssembly from sandbox/ at the commit
+named below, unchanged. To build it again: cargo build --release --target wasm32-unknown-unknown in sandbox/.
+
+PCBCraft commit: 4845cc2a95f6f20add9d7a2967c8ed0e2cd9667d

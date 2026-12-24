@@ -5,15 +5,17 @@
 import { DRIVERS, EMITTERS, PRESETS, WATER } from './data.js';
 
 export const NM = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
-const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take
+const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take, 4 V at least left for driver and rectifier
 
 // ---- shapes
 
-export function shape(kind, a, b) {
+export const SHAPES = ['rect', 'trapezoid', 'corner', 'bow', 'round', 'ell'];
+export function shape(kind, a, b, back) {
   const rnd = v => Math.round(v * 10) / 10;
   if (kind === 'corner') return [[0, 0], [a, 0], [0, b]];
   if (kind === 'bow') return [[0, 0], [a, 0], [a, b * 0.75], ...[1, 2, 3, 4, 5].map(i => [rnd(a - a * i / 6), rnd(b * (0.75 + 0.25 * Math.sin(Math.PI * i / 6)))]), [0, b * 0.75]];
   if (kind === 'round') return Array.from({ length: 24 }, (_, i) => [rnd(a / 2 + a / 2 * Math.cos(i * Math.PI / 12)), rnd(b / 2 + b / 2 * Math.sin(i * Math.PI / 12))]);
+  if (kind === 'trapezoid') { const c = back ?? 0.6 * a, m = Math.max(a, c) / 2; return [[rnd(m - a / 2), 0], [rnd(m + a / 2), 0], [rnd(m + c / 2), b], [rnd(m - c / 2), b]]; }      // `back`: the width at the back
   if (kind === 'ell') return [[0, 0], [a, 0], [a, b / 2], [a / 2, b / 2], [a / 2, b], [0, b]];
   return [[0, 0], [a, 0], [a, b], [0, b]];
 }
@@ -91,7 +93,7 @@ const look = (t, d) => { const i = d | 0; return i + 1 >= t.length ? 0 : t[i] + 
 
 export const DEFAULTS = {
   name: 'my-lamp', preset: 'reef-lps',
-  tank: { shape: 'rect', width: 100, depth_front_back: 50, water: 50, outline: null },      // outline: own corners
+  tank: { shape: 'rect', width: 100, depth_front_back: 50, back: null, water: 50, outline: null },      // back: a trapezoid's width there; outline: own corners
   target: { depth: 25, par: null, mix: null, tint: null, hours: null },                      // null: the preset's
   lamp: { height: 20, margin: 6, beam: null, clusters: null, pitch: 14, emitter_pitch: 0.9, cover: 0.92, optics: 0.88 },
   drive: { mA: 500, supply: 48, driver: 'analog', reserve: 1.25 },
@@ -120,7 +122,9 @@ export function complete(d) {
   if (o.lamp.clusters != null) range('lamp.clusters', o.lamp.clusters, 1, 200);
   if (!DRIVERS[o.drive.driver]) throw Error(`no driver "${o.drive.driver}": ${Object.keys(DRIVERS).join(', ')}`);
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(o.day.noon)) throw Error('day.noon is HH:MM');
-  o.tank.outline ??= shape(o.tank.shape, o.tank.width, o.tank.depth_front_back);
+  if (!SHAPES.includes(o.tank.shape)) throw Error(`no shape "${o.tank.shape}": ${SHAPES.join(', ')}, or give the corners in tank.outline`);
+  if (o.tank.shape === 'trapezoid') { o.tank.back ??= Math.round(0.6 * o.tank.width); range('tank.back', o.tank.back, 5, 1000); }
+  o.tank.outline ??= shape(o.tank.shape, o.tank.width, o.tank.depth_front_back, o.tank.back);
   if (!(o.tank.outline.length >= 3 && o.tank.outline.length <= 100 && o.tank.outline.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw Error('tank.outline is three corners or more, [x, y] each');
   const set = { ...EMITTERS };
   for (const [k, v] of Object.entries(o.emitters)) set[k] = { ...(EMITTERS[k] || { mark: '?', colour: '#888888', max: 1000 }), ...v };
@@ -202,7 +206,7 @@ function share(o, counts, clusters) {
 function strings(o, leds, on) {
   const out = [];
   for (const k of o.channels) {
-    const most = Math.max(1, Math.floor(o.drive.supply * KEEP / on[k].vf)), left = leds.filter(l => l.channel === k);
+    const most = Math.max(1, Math.floor(Math.min(o.drive.supply * KEEP, o.drive.supply - 4) / on[k].vf)), left = leds.filter(l => l.channel === k);
     const n = Math.ceil(left.length / most);
     let at = left.reduce((a, l) => (!a || l.x + l.y < a.x + a.y ? l : a), null);
     for (let s = 0; s < n; s++) {
@@ -273,7 +277,7 @@ function lay(input) {
   for (const c of o.channels) {
     if (peak[c] > 100) say('bad', `${o.set[c].name}: ${counts[c]} LEDs are too few, the target takes ${Math.round(peak[c])} % of their light.`);
     if (o.drive.mA > o.set[c].max) say('bad', `${o.set[c].name}: ${o.drive.mA} mA is above the ${o.set[c].max} mA it is taken to stand.`);
-    if (o.set[c].vf > o.drive.supply * KEEP) say('bad', `${o.set[c].name}: one LED needs more voltage than a ${o.drive.supply} V supply leaves.`);
+    if (o.set[c].vf > Math.min(o.drive.supply * KEEP, o.drive.supply - 4)) say('bad', `${o.set[c].name}: one LED needs more voltage than a ${o.drive.supply} V supply leaves.`);
     if (peak[c] < DRIVERS[o.drive.driver].floor * 1.5) say('look', `${o.set[c].name} runs at ${peak[c].toFixed(0)} % at midday, close to the driver's lowest level (${DRIVERS[o.drive.driver].floor} %). Fewer LEDs or less current dims better.`);
   }
   if (DRIVERS[o.drive.driver].floor >= 1) say('look', `This driver goes from ${DRIVERS[o.drive.driver].floor} % straight to off: no moonlight, and the dawn starts with a step. A deep-dimming driver has both.`);

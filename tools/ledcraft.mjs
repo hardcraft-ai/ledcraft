@@ -4,15 +4,23 @@
 //
 //   node tools/ledcraft.mjs show DESIGN.json            what the design gives, as text; --json: as data
 //   node tools/ledcraft.mjs files DESIGN.json DIR       leds.csv, strings.csv, lamp.txt, summary.json into DIR
+//   node tools/ledcraft.mjs board DESIGN.json DIR       the circuit board as KiCad files, placed and routed
+//   node tools/ledcraft.mjs pack DESIGN.json FILE.zip   everything in one file: design, board, settings, skills, tools
 //   node tools/ledcraft.mjs link DESIGN.json            the design page with this design in it
+//   DESIGN.json may also be a ZIP or a KiCad board the page or this tool made: the design is taken out of it.
 //   node tools/ledcraft.mjs presets                     what can be asked for: animals, LEDs, drivers, all defaults
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { DRIVERS, EMITTERS, PRESETS } from '../designer/data.js';
+import { board, pcb, project } from '../designer/board.js';
 import * as E from '../designer/engine.js';
+import { boardFiles, folder, open, slug, stringsCsv, zip } from '../designer/pack.js';
+import { engine, routing } from '../designer/router.js';
 
 const PAGE = 'https://hardcraft-ai.github.io/ledcraft/designer/';
 const [what, file, dir] = process.argv.slice(2);
+// a file of the repository, or of a folder this packed, where the skills stand elsewhere
+const here = p => { const at = q => new URL('../' + q, import.meta.url); return p.startsWith('skill/') && !existsSync(at(p)) ? at('.claude/skills/' + p.slice(6)) : at(p); };
 const r = (v, n = 0) => +v.toFixed(n);
 
 function summary(d) {
@@ -36,22 +44,35 @@ function text(d) {
 
 try {
   if (what === 'presets') {
-    console.log(JSON.stringify({ presets: PRESETS, emitters: EMITTERS, drivers: DRIVERS, shapes: ['rect', 'corner', 'bow', 'round', 'ell'], defaults: E.DEFAULTS }, null, 2));
-  } else if (['show', 'files', 'link'].includes(what) && file && (what !== 'files' || dir)) {
-    const input = JSON.parse(readFileSync(file, 'utf8')), d = E.design(input);
+    console.log(JSON.stringify({ presets: PRESETS, emitters: EMITTERS, drivers: DRIVERS, shapes: E.SHAPES, defaults: E.DEFAULTS }, null, 2));
+  } else if (['show', 'files', 'board', 'pack', 'link'].includes(what) && file && (!['files', 'board', 'pack'].includes(what) || dir)) {
+    const had = await open(basename(file), readFileSync(file)), input = had.design, d = E.design(input);
     if (what === 'link') console.log(`${PAGE}#${Buffer.from(JSON.stringify(input)).toString('base64url')}`);
     else if (what === 'show') console.log(dir === '--json' ? JSON.stringify(summary(d), null, 2) : text(d));
-    else {
+    else if (what === 'board' || what === 'pack') {
+      let files = what === 'pack' ? had.board : null;             // a board that came with the design goes along as it is
+      if (!files) {
+        const b = board(d), name = slug(d.name), pro = project(b, name);
+        const a = (await engine(readFileSync(here('designer/pcbcraft.wasm'))))(routing(pcb(d, b, name, input), pro));
+        if (!a.ok) throw Error(a.error);
+        files = boardFiles(d, b, input, a.board);
+        console.log(`${b.w} × ${b.h} mm, ${b.parts.length} parts, ${a.metrics.vias} vias, ${a.metrics.unconnected_links ? `NOT READY: ${a.metrics.unconnected_links} connections missing` : 'all connected'}`);
+        for (const n of b.notes) console.log(`  ${n.level === 'bad' ? 'WRONG' : 'look'}: ${n.text}`);
+        if (a.metrics.unconnected_links || b.notes.some(n => n.level === 'bad')) process.exitCode = 2;
+      }
+      if (what === 'board') { mkdirSync(dir, { recursive: true }); for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, n)), { recursive: true }); writeFileSync(join(dir, n), t); } console.log(`${dir}: ${Object.keys(files).join(', ')}`); }
+      else { writeFileSync(dir, await zip(await folder(input, p => readFileSync(here(p)), files))); console.log(dir); }
+    } else {
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'leds.csv'), E.csv(d));
-      writeFileSync(join(dir, 'strings.csv'), 'string,channel,led,leds,volts,mA\n' + d.strings.map(s => `${s.id},${d.channels.indexOf(s.channel) + 1},${s.channel},${s.leds},${s.volts.toFixed(1)},${s.mA}`).join('\n') + '\n');
+      writeFileSync(join(dir, 'strings.csv'), stringsCsv(d));
       writeFileSync(join(dir, 'lamp.txt'), E.commands(d).join('\n') + '\n');
       writeFileSync(join(dir, 'summary.json'), JSON.stringify(summary(d), null, 2) + '\n');
       console.log(text(d) + `\n\n${dir}: leds.csv, strings.csv, lamp.txt, summary.json`);
     }
     if (d.notes.some(n => n.level === 'bad')) process.exitCode = 2;
   } else {
-    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | link DESIGN.json | presets');
+    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | board DESIGN.json DIR | pack DESIGN.json FILE.zip | link DESIGN.json | presets');
     process.exitCode = 1;
   }
 } catch (e) {

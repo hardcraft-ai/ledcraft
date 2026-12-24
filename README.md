@@ -6,7 +6,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 
 **[Open the design page](https://hardcraft-ai.github.io/ledcraft/designer/)** (runs in the browser, sends nothing anywhere)
 
-![The design page: a corner tank with its light in three dimensions and from above](docs/img/designer.png)
+![The design page: a tank that narrows towards the back, its light in three dimensions and from above, the day and the circuit board](docs/img/designer.jpg)
 
 > **Status:** just started (December 2026). The design page, the command line tool, the AI skills and a first firmware
 > exist. **No lamp has been built or measured, and the firmware has not run on a board.** The light figures are
@@ -14,7 +14,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 
 ## What it does
 
-- **Any shape.** Rectangle, corner, bow front, round, L, or your own corners dragged with the mouse. The LED clusters
+- **Any shape.** Rectangle, trapezoid, corner, bow front, round, L, or your own corners dragged with the mouse. The LED clusters
   spread evenly over it, and you move them where the corals or the plants are.
 - **Made for the depth.** You say how much light you want and how deep. Light is followed through lens, surface and
   water, each colour by itself: red is lost first in clear water, blue in yellowed water.
@@ -23,6 +23,12 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 - **See it first.** The tank in three dimensions, the light from above at any depth, the whole day played through.
 - **LEDs you choose.** Counts, colours and current are yours to change; put the figures of the part you buy in the
   design file and everything follows.
+- **The circuit board too.** One button places the LEDs, the drivers and the Pico on a two-layer aluminium board and
+  routes it in front of you, with [PCBCraft](https://hardcraft.ai/pcbcraft/)'s engine in the browser. You get a KiCad project.
+- **Power from a drawer.** Up to 24 V the board takes the supply of an old laptop or the like: two sizes of round plug,
+  either way round. Larger lamps run on 48 V.
+- **Take it along, bring it back.** One ZIP has the design, the board, the settings and the AI skills. Open it on the page
+  again, go on with an AI assistant, or put it into your PCBCraft workspace as it is.
 - **AI does the work.** [skill/ledcraft](skill/ledcraft/SKILL.md) designs the lamp with you by talking,
   [skill/ledcraft-build](skill/ledcraft-build/SKILL.md) takes it to drivers, wiring, controller and board.
 
@@ -35,7 +41,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 | LED, water and animal data (`designer/data.js`) | Typical figures with sources in [docs/basis.md](docs/basis.md). The LED efficiencies are typical ones, not a chosen part's. |
 | Command line (`tools/ledcraft.mjs`) | Works on the same engine: figures, LED places, strings, controller settings. |
 | Firmware (`fw-pico/`) | Builds for Pico 2 W, Pico 2 and Pico W. The lamp's logic is tested on a computer. Not run on a board. |
-| Electronics (`hw/`) | Not started: no schematic, no board. How to connect ready-made drivers: [docs/wiring.md](docs/wiring.md), not built. |
+| Circuit board (`designer/board.js`) | Made from the design: schematic, board, parts list. Lamps of four shapes passed KiCad's electrical and design rule checks with no errors and schematic and board alike. **No board has been ordered or built.** What it rests on: [hw/README.md](hw/README.md). |
 | AI skills (`skill/`) | First versions. |
 
 ## Use it from the command line
@@ -43,6 +49,8 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 ```sh
 node tools/ledcraft.mjs show examples/corner-reef.json          # what the design gives
 node tools/ledcraft.mjs files examples/corner-reef.json out     # LED places, strings, controller settings
+node tools/ledcraft.mjs board examples/round-retrofit.json board # the circuit board: a KiCad project, routed
+node tools/ledcraft.mjs pack examples/round-retrofit.json lamp.zip # everything in one file, to open on the page or with an AI
 node tools/ledcraft.mjs link examples/corner-reef.json          # the design page with this design in it
 ```
 
@@ -65,5 +73,7 @@ above the water is made to stand salt spray, and hangs so that it cannot fall in
 ## Licences
 
 Code and data: Apache-2.0 ([LICENSE](LICENSE)). Documentation: CC BY 4.0 ([docs/LICENSE](docs/LICENSE)). Hardware design
-files: CERN-OHL-S-2.0 ([hw/LICENSE](hw/LICENSE)). Original work only: [CONTRIBUTING.md](CONTRIBUTING.md).
-Part of [hardcraft.ai](https://hardcraft.ai).
+files: CERN-OHL-S-2.0 ([hw/LICENSE](hw/LICENSE)). `designer/pcbcraft.wasm` is PCBCraft's engine, Apache-2.0
+([NOTICE](NOTICE)). A board you make from your design is yours. Original work only: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+[LedCraft](https://hardcraft.ai/ledcraft/) is part of [Hardcraft](https://hardcraft.ai): open bench tools for embedded developers, designed with AI.

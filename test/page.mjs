@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
 
-const root = new URL('..', import.meta.url).pathname, types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const root = new URL('..', import.meta.url).pathname, types = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
 const server = createServer((q, a) => {
   try { const p = normalize(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'); const b = readFileSync(join(root, p)); a.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
 }).listen(0, '127.0.0.1');
@@ -62,6 +62,37 @@ try {
   assert.equal((await design()).tank.outline.length, 3);
   await set('#add', 'cyan');
   assert.ok((await design()).target.mix.cyan > 0);
+  await set('#shape', 'trapezoid'); await set('[data-at="tank.back"]', '50');
+  assert.equal((await design()).tank.back, 50);
+
+  // a small lamp's board, made and routed in the page; everything saved, and opened again
+  await run(`{ window.saved = {}; const make = URL.createObjectURL; URL.createObjectURL = b => { window.last = b; return make(b); }; HTMLAnchorElement.prototype.click = function () { saved[this.download] = last; }; }`);
+  const until = async (what, code, s = 60) => { for (let i = 0; i < s * 5; i++) { if (await run(code)) return; await rest(200); } assert.fail(`${what}: ${await run('document.getElementById("boardnow").textContent + " / " + document.getElementById("took").textContent + " / " + document.getElementById("error").textContent')} ${wrong}`); };
+  const small = { name: 'Nano räf', preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19 } };
+  const give = (name, code) => run(`{ const t = new DataTransfer(); t.items.add(new File([${code}], ${JSON.stringify(name)})); const f = document.getElementById('file'); f.files = t.files; f.dispatchEvent(new Event('change')); }`);
+  await give('x.json', JSON.stringify(JSON.stringify(small)));
+  await until('the design opens', 'document.getElementById("took").textContent.startsWith("Opened x.json")');
+  await run('document.getElementById("make").click()');
+  await until('the board is made', 'document.getElementById("boardnow").textContent.startsWith("✓")');
+  assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries');
+  assert.ok(!(await run('document.getElementById("pcb").hidden')));
+  await run('document.querySelector("[data-get=all]").click()'); await until('the ZIP', 'Object.keys(saved).includes("Nano-ra-f.zip")');
+  await run('document.querySelector("[data-get=board]").click()'); await until('the board', 'Object.keys(saved).includes("Nano-ra-f-board.zip")');
+  await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');
+  const kept = await design();
+  await set('[data-at="tank.width"]', '60');
+  assert.match(await run('document.getElementById("boardnow").textContent'), /has changed/);
+  await give('all.zip', 'saved["Nano-ra-f.zip"]');
+  await until('the ZIP opens', 'document.getElementById("took").textContent.startsWith("Opened all.zip: the design and its board")');
+  assert.deepEqual(await design(), { ...kept, name: 'Nano räf' }, 'the same design');
+  assert.match(await run('document.getElementById("boardnow").textContent'), /^✓/);
+  await run('document.getElementById("again").click()'); await rest(100);
+  await until('routed again', 'document.getElementById("boardnow").textContent.startsWith("✓")');
+  await give('board.zip', 'saved["Nano-ra-f-board.zip"]');
+  await until('the board alone opens', 'document.getElementById("took").textContent.startsWith("Opened board.zip: the design and its board")');
+  assert.equal((await design()).tank.width, 40);
+  await give('bad.zip', '"PK nonsense"'); await until('a broken file is said', '/broken/.test(document.getElementById("took").textContent)');
+
   await run('document.getElementById("play").click()'); await rest(700);
   const clock = await run('document.getElementById("minuteout").textContent'); await rest(300);
   assert.notEqual(await run('document.getElementById("minuteout").textContent'), clock, 'the day plays');

@@ -9,6 +9,14 @@ Pico GP2 … GP9 ──► dimming inputs, channels 1 … 8        GP26 ◄─�
 all grounds joined at one point
 ```
 
+Or let the design page make a board that has all of this on it: [hw/README.md](../hw/README.md).
+
+## Supply
+
+48 V for a lamp of more than about 100 W. Below that 19 to 24 V does: an old laptop's supply, for example. The strings are
+then shorter and there are more drivers. Set `supply` to the lowest voltage the lamp will get. The Pico's USB port gives 5 V
+and half an ampere: enough for the Pico, not for the LEDs.
+
 ## Drivers: three kinds, one setting in the design file
 
 | `driver` | Example | Dimming | Good for |

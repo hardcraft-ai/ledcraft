@@ -1,1 +1,1 @@
-{ "type": "module", "private": true, "license": "Apache-2.0", "scripts": { "test": "node test/engine.mjs" } }
+{ "type": "module", "private": true, "license": "Apache-2.0", "scripts": { "test": "node test/engine.mjs && node test/board.mjs" } }
