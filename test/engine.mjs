@@ -35,7 +35,7 @@ for (const [beam, depth] of [[60, 0], [90, 0], [60, 50], [90, 50]]) {
   near(sum, hit / n, 0.01, 'light within 20 cm, against rays');
 }
 
-for (const preset of Object.keys(PRESETS)) for (const shape of ['rect', 'corner', 'bow', 'round', 'ell']) for (const water of [30, 70]) {
+for (const preset of Object.keys(PRESETS)) for (const shape of E.SHAPES) for (const water of [30, 70]) {
   const d = E.design({ preset, tank: { shape, width: 90, depth_front_back: 60, water }, target: { depth: water / 2 } }), what = `${preset} ${shape} ${water}`;
   near(d.target_field.mean, d.target.par, d.target.par * 0.08, `${what}: mean PAR`);
   assert.equal(d.leds.length, Object.values(d.counts).reduce((a, b) => a + b), what);

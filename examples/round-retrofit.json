@@ -4,5 +4,5 @@
   "tank": { "width": 60, "depth_front_back": 60, "water": 45 },
   "target": { "depth": 40 },
   "lamp": { "height": 35, "beam": 60, "clusters": 1 },
-  "drive": { "mA": 700 }
+  "drive": { "mA": 700, "driver": "pwm" }
 }

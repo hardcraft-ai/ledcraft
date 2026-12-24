@@ -24,9 +24,10 @@
       <label>Midday at <span><input type="time" data-at="day.noon"></span></label>
     </fieldset>
     <fieldset><legend>Tank</legend>
-      <label class="wide">Shape <select id="shape"><option value="rect">Rectangle</option><option value="corner">Corner triangle</option><option value="bow">Bow front</option><option value="round">Round</option><option value="ell">L shape</option><option value="own">Own shape: drag the corners</option></select></label>
+      <label class="wide">Shape <select id="shape"><option value="rect">Rectangle</option><option value="trapezoid">Trapezoid</option><option value="corner">Corner triangle</option><option value="bow">Bow front</option><option value="round">Round</option><option value="ell">L shape</option><option value="own">Own shape: drag the corners</option></select></label>
       <label>Width <span><input type="number" data-at="tank.width" min="5" max="1000"> cm</span></label>
       <label>Front to back <span><input type="number" data-at="tank.depth_front_back" min="5" max="1000"> cm</span></label>
+      <label id="backwidth" hidden>Width at the back <span><input type="number" data-at="tank.back" min="5" max="1000"> cm</span></label>
       <label>Water depth <span><input type="number" data-at="tank.water" min="5" max="300"> cm</span></label>
       <label>Yellowness <span><input type="number" data-at="target.tint" min="0" max="10" step="0.05"> 1/m</span></label>
     </fieldset>
@@ -36,7 +37,8 @@
       <label>Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
       <label>From the edge <span><input type="number" data-at="lamp.margin" min="0" max="200"> cm</span></label>
       <label>Current <span><input type="number" data-at="drive.mA" min="50" max="3000" step="50"> mA</span></label>
-      <label>Supply <span><input type="number" data-at="drive.supply" min="5" max="60"> V</span></label>
+      <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
+      <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
     </fieldset>
     <fieldset><legend>LEDs</legend>
@@ -64,14 +66,23 @@
       <svg id="day" role="img" aria-label="Level of every channel through the day"></svg>
       <p class="hint"><button type="button" id="play">▶ Play the day</button> <label class="grow"><input type="range" id="minute" min="0" max="1439" step="1" aria-label="Time of day"></label> <output id="minuteout"></output></p>
     </section>
+    <section class="view wide" id="boardview">
+      <h2>Circuit board <small id="boardwhat"></small></h2>
+      <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <label><input type="checkbox" id="upper" checked> LED side</label> <label><input type="checkbox" id="lower" checked> lower copper</label> <span id="boardnow" role="status"></span></p>
+      <canvas id="pcb" role="img" aria-label="The circuit board, seen from its LED side" hidden></canvas>
+      <p class="hint" id="boardhint">Two copper layers on aluminium, with the LEDs, a driver module for each string and the Pico, seen from the water: the mirror image of the view from above. A supply of 10 to 24 V comes in by a round plug, either way round: an old laptop's, for example. Placed and routed here in your browser; nothing is sent anywhere. Takes seconds for a small lamp, longer for a large one.</p>
+      <ul id="boardnotes" class="notes"></ul>
+    </section>
     <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
     <section class="view"><h2>Colours in the water</h2><svg id="spec" role="img" aria-label="Spectrum at the surface and at the target depth"></svg></section>
     <section class="view"><h2>In figures</h2><dl id="facts"></dl></section>
-    <section class="view"><h2>Worth a look</h2><ul id="notes"></ul></section>
+    <section class="view"><h2>Worth a look</h2><ul id="notes" class="notes"></ul></section>
     <section class="view"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
     <section class="view"><h2>Take it with you</h2>
-      <p>The design file is what an AI assistant with the LedCraft skill, and the command line tool, go on from.</p>
-      <p class="row"><button type="button" data-get="json">Design file</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button><button type="button" id="open">Open a design…</button><input type="file" id="file" accept=".json,application/json" hidden></p>
+      <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button><button type="button" id="open" class="main">Open…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden></p>
+      <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
+      <p class="row"><button type="button" data-get="json">Design (JSON)</button><button type="button" data-get="board" disabled>Board (KiCad)</button><button type="button" data-get="skills">AI skills</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button></p>
+      <p id="took" role="status"></p>
       <pre id="commands" class="scroll"></pre>
     </section>
   </div>
