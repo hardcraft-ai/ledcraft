@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: Apache-2.0
+// The lamp's engine: from a tank and what lives in it to LEDs, their places, strings, light in the water and the
+// firmware's settings. No drawing and no files here: the design page and tools/ledcraft.mjs both run this.
+// Lengths in cm, x to the right and y towards the viewer's back; depth is measured down from the water's surface.
+import { DRIVERS, EMITTERS, PRESETS, WATER } from './data.js';
+
+export const NM = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
+const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take
+
+// ---- shapes
+
+export function shape(kind, a, b) {
+  const rnd = v => Math.round(v * 10) / 10;
+  if (kind === 'corner') return [[0, 0], [a, 0], [0, b]];
+  if (kind === 'bow') return [[0, 0], [a, 0], [a, b * 0.75], ...[1, 2, 3, 4, 5].map(i => [rnd(a - a * i / 6), rnd(b * (0.75 + 0.25 * Math.sin(Math.PI * i / 6)))]), [0, b * 0.75]];
+  if (kind === 'round') return Array.from({ length: 24 }, (_, i) => [rnd(a / 2 + a / 2 * Math.cos(i * Math.PI / 12)), rnd(b / 2 + b / 2 * Math.sin(i * Math.PI / 12))]);
+  if (kind === 'ell') return [[0, 0], [a, 0], [a, b / 2], [a / 2, b / 2], [a / 2, b], [0, b]];
+  return [[0, 0], [a, 0], [a, b], [0, b]];
+}
+export const bounds = p => ({ x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])), y0: Math.min(...p.map(q => q[1])), y1: Math.max(...p.map(q => q[1])) });
+export function area(p) { let s = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }); return Math.abs(s) / 2; }
+export function inside(p, x, y) {
+  let odd = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) odd = !odd;
+  }
+  return odd;
+}
+export function toEdge(p, x, y) {
+  let least = Infinity;
+  p.forEach((a, i) => {
+    const b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l));
+    least = Math.min(least, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+  });
+  return least;
+}
+// Points of a square grid, `margin` from the edge at least: where light is wanted, or lamps may be
+export function grid(p, step, margin = 0) {
+  const b = bounds(p), nx = Math.max(1, Math.round((b.x1 - b.x0) / step)), ny = Math.max(1, Math.round((b.y1 - b.y0) / step));
+  const sx = (b.x1 - b.x0) / nx, sy = (b.y1 - b.y0) / ny, pts = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = b.x0 + (i + 0.5) * sx, y = b.y0 + (j + 0.5) * sy;
+    if (inside(p, x, y) && toEdge(p, x, y) >= margin) pts.push([x, y, i, j]);
+  }
+  return { pts, nx, ny, sx, sy, ...b };
+}
+
+// ---- light
+
+export function spectrum(e) {               // photons of one watt of light by wavelength, µmol/s; sums to its µmol/J
+  const w = NM.map(nm => e.lines.reduce((s, [peak, width, share]) => s + share / width * Math.exp(-4 * Math.LN2 * ((nm - peak) / width) ** 2), 0));
+  const sum = w.reduce((a, b) => a + b, 0);
+  return w.map((v, i) => v / sum * NM[i] / 119.627);
+}
+export const absorption = tint => NM.map((nm, i) => WATER[i] + tint * Math.exp(-0.015 * (nm - 440)));
+export function emitterAt(e, mA) {          // a little less efficient the harder it is driven: an approximation
+  const vf = e.vf + (mA - 700) * 0.0003, wpe = e.wpe * (1 - 0.12 * (mA - 700) / 700), watts = vf * mA / 1000;
+  const s = spectrum(e), light = watts * wpe;
+  return { vf, watts, light, heat: watts - light, photons: light * s.reduce((a, b) => a + b, 0), spectrum: s.map(v => v * light) };
+}
+// The light one µmol/s of an emitter gives on a level surface at `depth`, by distance from the point under it, µmol/m²/s:
+// a lens of the given beam angle (to half intensity), the surface's reflection and refraction, absorption on the way.
+export function profile(s, beam, height, depth, k, cover = 1) {
+  const half = Math.min(beam, 120) / 2 * Math.PI / 180, m = -Math.LN2 / Math.log(Math.cos(half));
+  const total = s.reduce((a, b) => a + b, 0), r = [], e = [], n = 240, max = 88 * Math.PI / 180;
+  const reach = t => height * Math.tan(t) + depth * Math.tan(Math.asin(Math.sin(t) / N_WATER));
+  for (let i = 0; i <= n; i++) {
+    const t = max * i / n, w = Math.asin(Math.sin(t) / N_WATER), dt = 1e-4;
+    const slope = (reach(t + dt) - reach(Math.max(0, t - dt))) / (t > dt ? 2 * dt : t + dt);
+    const spread = t < 1e-6 ? 1 / slope ** 2 : Math.sin(t) / (reach(t) * slope);      // solid angle by area, 1/cm²
+    const ct = Math.cos(t), cw = Math.cos(w);
+    const rs = ((ct - N_WATER * cw) / (ct + N_WATER * cw)) ** 2, rp = ((cw - N_WATER * ct) / (cw + N_WATER * ct)) ** 2;
+    const through = s.reduce((a, v, q) => a + v * Math.exp(-k[q] * depth / 100 / cw), 0) / total;
+    r.push(reach(t));
+    e.push((m + 1) / (2 * Math.PI) * ct ** m * spread * 1e4 * (depth > 0 ? 1 - (rs + rp) / 2 : 1) * through * cover);
+  }
+  // to even steps of a centimetre, for quick look-up
+  const far = Math.ceil(Math.min(400, r[n])), table = new Float64Array(far + 2);
+  for (let d = 0, i = 0; d <= far; d++) {
+    while (i < n - 1 && r[i + 1] < d) i++;
+    const f = Math.max(0, Math.min(1, (d - r[i]) / (r[i + 1] - r[i])));
+    table[d] = e[i] + (e[i + 1] - e[i]) * f;
+  }
+  return table;
+}
+const look = (t, d) => { const i = d | 0; return i + 1 >= t.length ? 0 : t[i] + (t[i + 1] - t[i]) * (d - i); };
+
+// ---- the design file
+
+export const DEFAULTS = {
+  name: 'my-lamp', preset: 'reef-lps',
+  tank: { shape: 'rect', width: 100, depth_front_back: 50, water: 50, outline: null },      // outline: own corners
+  target: { depth: 25, par: null, mix: null, tint: null, hours: null },                      // null: the preset's
+  lamp: { height: 20, margin: 6, beam: null, clusters: null, pitch: 14, emitter_pitch: 0.9, cover: 0.92, optics: 0.88 },
+  drive: { mA: 500, supply: 48, driver: 'analog', reserve: 1.25 },
+  day: { noon: '15:00' },
+  counts: null, positions: null, emitters: {},
+};
+export function complete(d) {
+  const o = structuredClone(DEFAULTS);
+  for (const [k, v] of Object.entries(d || {})) {
+    if (!(k in o)) throw Error(`"${k}" is not a part of a design: ${Object.keys(o).join(', ')}`);
+    if (v && typeof v === 'object' && !Array.isArray(v) && o[k] && !['emitters'].includes(k)) {
+      for (const f of Object.keys(v)) if (!(f in o[k])) throw Error(`"${k}.${f}" is not known: ${Object.keys(o[k]).join(', ')}`);
+      Object.assign(o[k], v);
+    } else if (v !== undefined) o[k] = v;
+  }
+  const p = PRESETS[o.preset];
+  if (!p) throw Error(`no preset "${o.preset}": ${Object.keys(PRESETS).join(', ')}`);
+  for (const f of ['par', 'mix', 'tint', 'hours']) o.target[f] ??= structuredClone(p[f]);
+  o.lamp.beam ??= p.beam;
+  const range = (what, v, lo, hi) => { if (!(typeof v === 'number' && v >= lo && v <= hi)) throw Error(`${what} is ${v}: ${lo} to ${hi} expected`); };
+  range('tank.width', o.tank.width, 5, 1000); range('tank.depth_front_back', o.tank.depth_front_back, 5, 1000); range('tank.water', o.tank.water, 5, 300);
+  range('target.depth', o.target.depth, 0, o.tank.water); range('target.par', o.target.par, 1, 2000); range('target.tint', o.target.tint, 0, 10); range('target.hours', o.target.hours, 1, 16);
+  range('lamp.height', o.lamp.height, 2, 200); range('lamp.margin', o.lamp.margin, 0, 200); range('lamp.beam', o.lamp.beam, 20, 120); range('lamp.pitch', o.lamp.pitch, 3, 100);
+  range('drive.mA', o.drive.mA, 50, 3000); range('drive.supply', o.drive.supply, 5, 60); range('drive.reserve', o.drive.reserve, 1, 4);
+  range('lamp.cover', o.lamp.cover, 0.1, 1); range('lamp.optics', o.lamp.optics, 0.1, 1); range('lamp.emitter_pitch', o.lamp.emitter_pitch, 0.35, 10);
+  if (o.lamp.clusters != null) range('lamp.clusters', o.lamp.clusters, 1, 200);
+  if (!DRIVERS[o.drive.driver]) throw Error(`no driver "${o.drive.driver}": ${Object.keys(DRIVERS).join(', ')}`);
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(o.day.noon)) throw Error('day.noon is HH:MM');
+  o.tank.outline ??= shape(o.tank.shape, o.tank.width, o.tank.depth_front_back);
+  if (!(o.tank.outline.length >= 3 && o.tank.outline.length <= 100 && o.tank.outline.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw Error('tank.outline is three corners or more, [x, y] each');
+  const set = { ...EMITTERS };
+  for (const [k, v] of Object.entries(o.emitters)) set[k] = { ...(EMITTERS[k] || { mark: '?', colour: '#888888', max: 1000 }), ...v };
+  o.channels = Object.keys(o.counts || o.target.mix).filter(k => (o.counts || o.target.mix)[k] > 0);
+  if (!o.channels.length) throw Error('no LEDs in the mix');
+  for (const k of o.channels) {
+    if (!set[k]) throw Error(`no emitter "${k}": ${Object.keys(set).join(', ')}, or describe it under "emitters"`);
+    if (!Array.isArray(set[k].lines) || !(set[k].wpe > 0 && set[k].wpe < 1) || !(set[k].vf > 0)) throw Error(`emitter "${k}" needs lines, wpe and vf`);
+  }
+  o.set = set;
+  return o;
+}
+
+// ---- places of the clusters
+
+function spots(o) {
+  const p = o.tank.outline, b = bounds(p), w = b.x1 - b.x0, h = b.y1 - b.y0;
+  const m = Math.min(o.lamp.margin, 0.4 * Math.min(w, h));
+  const rect = p.length === 4 && p.every(([x, y]) => (x === b.x0 || x === b.x1) && (y === b.y0 || y === b.y1));
+  let n = o.lamp.clusters || Math.max(1, Math.round(area(p) / o.lamp.pitch ** 2));
+  if (rect) {                                                // rows and columns, as near to square as n lets
+    let best = null;
+    for (let rows = 1; rows <= n; rows++) {
+      const cols = Math.max(1, Math.round(n / rows)), off = Math.abs(rows * cols - n) / n + Math.abs(Math.log((w / cols) / (h / rows)));
+      if ((!best || off < best.off)) best = { rows, cols, off };
+    }
+    const at = (i, k, lo, size) => lo + Math.min(size - m, Math.max(m, (i + 0.5) * size / k));
+    return Array.from({ length: best.rows * best.cols }, (_, i) => [at(i % best.cols, best.cols, b.x0, w), at(Math.floor(i / best.cols), best.rows, b.y0, h)]);
+  }
+  // any other shape: each cluster moves to the middle of the area nearest to it, until they stand evenly
+  let lit = grid(p, Math.max(w, h) / 60).pts, may = lit.filter(q => toEdge(p, q[0], q[1]) >= m);
+  if (!may.length) may = [lit.reduce((a, q) => toEdge(p, q[0], q[1]) > toEdge(p, a[0], a[1]) ? q : a)];
+  n = Math.min(n, may.length);
+  const c = Array.from({ length: n }, (_, i) => may[Math.floor((i + 0.5) * may.length / n)].slice(0, 2));
+  for (let round = 0; round < 60; round++) {
+    const sum = c.map(() => [0, 0, 0]);
+    for (const [x, y] of lit) {
+      let near = 0, d = Infinity;
+      c.forEach((q, i) => { const e = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (e < d) { d = e; near = i; } });
+      sum[near][0] += x; sum[near][1] += y; sum[near][2]++;
+    }
+    c.forEach((q, i) => {
+      if (!sum[i][2]) return;
+      const x = sum[i][0] / sum[i][2], y = sum[i][1] / sum[i][2];
+      if (inside(p, x, y) && toEdge(p, x, y) >= m) { q[0] = x; q[1] = y; return; }
+      const best = may.reduce((a, t) => (t[0] - x) ** 2 + (t[1] - y) ** 2 < (a[0] - x) ** 2 + (a[1] - y) ** 2 ? t : a);
+      q[0] = best[0]; q[1] = best[1];
+    });
+  }
+  return c;
+}
+// Places within a cluster: rings of a honeycomb
+function ring(n, pitch) {
+  const all = [];
+  for (let q = -6; q <= 6; q++) for (let r = -6; r <= 6; r++) all.push([pitch * (q + r / 2), pitch * r * Math.sqrt(3) / 2]);
+  return all.sort((a, b) => Math.round((Math.hypot(...a) - Math.hypot(...b)) * 1e6) || Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0])).slice(0, n);
+}
+// Every colour spread over the clusters as evenly as it goes, the fullest channel first
+function share(o, counts, clusters) {
+  const holds = clusters.map(() => []);
+  for (const k of [...o.channels].sort((a, b) => counts[b] - counts[a])) {
+    const mine = clusters.map(() => 0);
+    for (let i = 0; i < counts[k]; i++) {
+      let best = 0, score = -Infinity;
+      const least = Math.min(...mine);
+      clusters.forEach((c, j) => {
+        if (mine[j] > least) return;
+        let near = 1e3;
+        clusters.forEach((e, q) => { if (mine[q] > least) near = Math.min(near, Math.hypot(c[0] - e[0], c[1] - e[1])); });
+        const s = near - 3 * holds[j].length;
+        if (s > score + 1e-9) { score = s; best = j; }
+      });
+      mine[best]++;
+      holds[best].push(k);
+    }
+  }
+  return holds;
+}
+function strings(o, leds, on) {
+  const out = [];
+  for (const k of o.channels) {
+    const most = Math.max(1, Math.floor(o.drive.supply * KEEP / on[k].vf)), left = leds.filter(l => l.channel === k);
+    const n = Math.ceil(left.length / most);
+    let at = left.reduce((a, l) => (!a || l.x + l.y < a.x + a.y ? l : a), null);
+    for (let s = 0; s < n; s++) {
+      const size = Math.ceil(left.length / (n - s)), mine = [];
+      while (mine.length < size) {
+        const next = left.reduce((a, l) => (!a || Math.hypot(l.x - at.x, l.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? l : a), null);
+        left.splice(left.indexOf(next), 1); mine.push(next); at = next;
+      }
+      const id = `${o.set[k].mark}${s + 1}`;
+      mine.forEach((l, i) => { l.string = id; l.place = i + 1; });
+      out.push({ id, channel: k, leds: mine.length, volts: mine.length * on[k].vf, mA: o.drive.mA });
+    }
+  }
+  return out;
+}
+
+// ---- all of it
+
+export function design(input) {
+  // Left to itself, a cluster has enough LEDs to mix its colours: fewer clusters if they would be nearly empty
+  const first = lay(input), few = Math.min(9, first.channels.length + 3);
+  if (first.lamp.clusters || first.positions || first.leds.length >= few * first.clusters.length) return first;
+  return lay({ ...input, lamp: { ...input?.lamp, clusters: Math.max(1, Math.round(first.leds.length / few)) } });
+}
+function lay(input) {
+  const o = complete(input), p = o.tank.outline, k = absorption(o.target.tint), pass = o.lamp.cover * o.lamp.optics;
+  const on = {}, clusters = o.positions || spots(o), notes = [];
+  for (const c of o.channels) on[c] = emitterAt(o.set[c], o.drive.mA);
+  const lit = grid(p, Math.max(2, Math.sqrt(area(p) / 500)));
+  // what a µmol/s of each colour gives on average at the target depth, the clusters alike
+  const gain = {};
+  for (const c of o.channels) {
+    const t = profile(on[c].spectrum, o.lamp.beam, o.lamp.height, o.target.depth, k, pass);
+    gain[c] = lit.pts.reduce((s, [x, y]) => s + clusters.reduce((a, q) => a + look(t, Math.hypot(x - q[0], y - q[1])), 0) / clusters.length, 0) / lit.pts.length;
+  }
+  const mix = o.target.mix, all = o.channels.reduce((s, c) => s + (mix[c] || 0), 0), counts = {}, peak = {};
+  for (const c of o.channels) {
+    const flux = o.target.par * (all ? (mix[c] || 0) / all : 1 / o.channels.length) / gain[c];
+    counts[c] = o.counts ? Math.round(o.counts[c]) : Math.max(1, Math.ceil(flux * o.drive.reserve / on[c].photons));
+    if (counts[c] > 500) throw Error(`${counts[c]} LEDs of ${c}: too little of the light gets there`);
+    peak[c] = 100 * flux / (counts[c] * on[c].photons);
+  }
+  const holds = share(o, counts, clusters), leds = [];
+  holds.forEach((h, i) => { const at = ring(h.length, o.lamp.emitter_pitch); h.forEach((channel, j) => leds.push({ channel, cluster: i + 1, x: clusters[i][0] + at[j][0], y: clusters[i][1] + at[j][1] })); });
+  const runs = strings(o, leds, on);
+
+  const tables = new Map();
+  // Light by channel at a depth, at given levels (% of full current; default the day's peak). Light falls a little less
+  // than the current: left out.
+  function field(depth, level = peak, step) {
+    const g = step ? grid(p, step) : lit;
+    for (const c of o.channels) if (!tables.has(c + depth)) tables.set(c + depth, profile(on[c].spectrum, o.lamp.beam, o.lamp.height, depth, k, pass));
+    if (tables.size > 400) for (const key of [...tables.keys()].slice(0, 200)) if (!o.channels.some(c => key === c + depth)) tables.delete(key);
+    const by = o.channels.map(c => {
+      const t = tables.get(c + depth), mine = leds.filter(l => l.channel === c), each = on[c].photons * (level[c] || 0) / 100;
+      return g.pts.map(([x, y]) => mine.reduce((s, l) => s + look(t, Math.hypot(x - l.x, y - l.y)), 0) * each);
+    });
+    const par = g.pts.map((_, i) => by.reduce((s, b) => s + b[i], 0));
+    return { grid: g, by, par, mean: par.reduce((a, b) => a + b, 0) / par.length, min: Math.min(...par), max: Math.max(...par) };
+  }
+  const target = field(o.target.depth), floor = field(o.tank.water), top = field(Math.min(5, o.tank.water));
+  // how much the colour changes from place to place: the greatest difference of a colour's share from its mean, in points
+  const tone = Math.max(...target.by.map(b => { const m = b.reduce((x, y) => x + y, 0) / target.par.reduce((x, y) => x + y, 0); return Math.max(...b.map((v, i) => target.par[i] > target.mean * 0.2 ? Math.abs(v / target.par[i] - m) : 0)); })) * 100;
+  const full = o.channels.reduce((s, c) => s + counts[c] * on[c].watts, 0), day = o.channels.reduce((s, c) => s + counts[c] * on[c].watts * Math.min(100, peak[c]) / 100, 0);
+  const heat = o.channels.reduce((s, c) => s + counts[c] * on[c].heat, 0);
+
+  const say = (level, text) => notes.push({ level, text });
+  for (const c of o.channels) {
+    if (peak[c] > 100) say('bad', `${o.set[c].name}: ${counts[c]} LEDs are too few, the target takes ${Math.round(peak[c])} % of their light.`);
+    if (o.drive.mA > o.set[c].max) say('bad', `${o.set[c].name}: ${o.drive.mA} mA is above the ${o.set[c].max} mA it is taken to stand.`);
+    if (o.set[c].vf > o.drive.supply * KEEP) say('bad', `${o.set[c].name}: one LED needs more voltage than a ${o.drive.supply} V supply leaves.`);
+    if (peak[c] < DRIVERS[o.drive.driver].floor * 1.5) say('look', `${o.set[c].name} runs at ${peak[c].toFixed(0)} % at midday, close to the driver's lowest level (${DRIVERS[o.drive.driver].floor} %). Fewer LEDs or less current dims better.`);
+  }
+  if (DRIVERS[o.drive.driver].floor >= 1) say('look', `This driver goes from ${DRIVERS[o.drive.driver].floor} % straight to off: no moonlight, and the dawn starts with a step. A deep-dimming driver has both.`);
+  if (o.drive.driver === 'pwm') say('look', 'At 1 kHz a camera may see stripes. The other drivers keep the LED current steady or switch it faster.');
+  if (o.channels.length > 8) say('bad', 'The firmware has eight channels.');
+  if (target.min / target.mean < 0.4) say('look', `Uneven: the darkest place at the target depth has ${Math.round(100 * target.min / target.mean)} % of the mean. More clusters, a wider lens or a higher lamp evens it.`);
+  if (top.max > 3 * o.target.par) say('look', `Just under the surface it is ${Math.round(top.max / o.target.par)} times as bright as at the target depth: mind what grows high up.`);
+  if (tone > 12) say('look', `Colours do not mix everywhere: a colour's share is up to ${tone.toFixed(0)} points off its mean. Closer clusters or a higher lamp helps.`);
+  if (clusters.some(q => !inside(p, q[0], q[1]))) say('look', 'A cluster stands outside the tank.');
+  const crowd = Math.max(...holds.map(h => h.length));
+  if (crowd > 12) say('look', `${crowd} LEDs in one cluster: more clusters spread the heat and the light.`);
+  if (o.drive.supply > 60) say('bad', 'Keep the supply at 60 V or less.');
+
+  return { ...o, on, clusters, holds, leds, counts, peak, strings: runs, field, target_field: target, floor, top, tone, absorb: k, notes,
+    watts: { full, day, heat, supply: Math.ceil(full / 0.9 / 0.8 / 10) * 10, heatsink: heat }, points: curve(o, peak),
+    dli: 0, ...daily(o, peak, target.mean) };
+}
+
+// ---- the day
+
+export const clock = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+const BLUE = new Set(['violet', 'royal', 'blue']);
+// Blues come first and leave last, each ramp an hour and a half; `hours` is counted from half light to half light
+export function curve(o, peak) {
+  const [h, m] = o.day.noon.split(':').map(Number), noon = h * 60 + m, half = o.target.hours * 30, blues = o.channels.some(c => BLUE.has(c)) && o.channels.some(c => !BLUE.has(c));
+  const row = (t, blue, white) => ({ minute: ((t % 1440) + 1440) % 1440, level: Object.fromEntries(o.channels.map(c => [c, Math.min(100, peak[c]) * (BLUE.has(c) ? blue : white)])) });
+  const pts = blues ? [row(noon - half - 75, 0, 0), row(noon - half - 15, 0.5, 0), row(noon - half + 45, 1, 1), row(noon + half - 45, 1, 1), row(noon + half + 15, 0.5, 0), row(noon + half + 75, 0, 0)]
+    : [row(noon - half - 45, 0, 0), row(noon - half + 45, 1, 1), row(noon + half - 45, 1, 1), row(noon + half + 45, 0, 0)];
+  return pts.sort((a, b) => a.minute - b.minute);
+}
+export function levelsAt(d, minute) {       // the same straight lines as the firmware's
+  const p = d.points, i = p.findIndex(q => q.minute > minute), b = p[i < 0 ? 0 : i], a = p[(i < 0 ? p.length : i || p.length) - 1];
+  const span = (b.minute - a.minute + 1440) % 1440 || 1440, f = ((minute - a.minute + 1440) % 1440) / span;
+  return Object.fromEntries(d.channels.map(c => [c, a.level[c] + (b.level[c] - a.level[c]) * f]));
+}
+function daily(o, peak, mean) {
+  const d = { points: curve(o, peak), channels: o.channels }, all = o.channels.reduce((s, c) => s + (o.target.mix[c] || 0), 0) || 1;
+  let sum = 0;
+  for (let m = 0; m < 1440; m += 5) { const l = levelsAt(d, m); sum += o.channels.reduce((s, c) => s + (o.target.mix[c] || 0) / all * (peak[c] ? l[c] / peak[c] : 0), 0) * 300; }
+  return { dli: sum * mean / 1e6 };         // mol/m² a day at the target depth
+}
+export function commands(d) {               // what the firmware is told, over USB or Bluetooth
+  const dr = DRIVERS[d.drive.driver], pr = PRESETS[d.preset], out = ['++defaults'];
+  d.channels.forEach((c, i) => out.push(`++ch ${i + 1} ${dr.hz} ${dr.off} ${dr.lo} ${dr.hi}`));
+  // the driver's own floor is taken off, so that a level is a share of the light: level 0 is off, the least is the floor
+  const level = v => v <= 0 ? 0 : Math.max(0.01, (v - dr.floor) / (100 - dr.floor) * 100);
+  for (const q of d.points) out.push(`++at ${clock(q.minute)} ${d.channels.map(c => +level(q.level[c]).toFixed(2)).join(' ')}`);
+  const moon = d.channels.indexOf(pr.moon);
+  if (moon >= 0 && dr.floor < 1) out.push(`++moon ${moon + 1} 0.2`);
+  out.push(`++ramp ${pr.ramp[0]} ${pr.ramp[1]}`, '++save');
+  return out;
+}
+
+// ---- how it looks: a spectrum's colour on a screen, 0 to 1 each, brightest channel 1 (approximate)
+
+const bell = (x, m, a, b) => Math.exp(-0.5 * ((x - m) / (x < m ? a : b)) ** 2);
+const XYZ = NM.map(l => [1.056 * bell(l, 599.8, 37.9, 31) + 0.362 * bell(l, 442, 16, 26.7) - 0.065 * bell(l, 501.1, 20.4, 26.2),
+  0.821 * bell(l, 568.8, 46.9, 40.5) + 0.286 * bell(l, 530.9, 16.3, 31.1), 1.217 * bell(l, 437, 11.8, 36) + 0.681 * bell(l, 459, 26, 13.8)]);
+export function rgb(photons) {
+  const c = [0, 0, 0];
+  photons.forEach((v, i) => { for (let j = 0; j < 3; j++) c[j] += v / NM[i] * XYZ[i][j]; });
+  const [x, y, z] = c, lin = [3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.204 * y + 1.057 * z];
+  const top = Math.max(...lin, 1e-12), low = Math.min(...lin, 0);
+  return lin.map(v => (v - low) / (top - low));
+}
+export function spectrumAt(d, depth, level = d.peak) {      // straight down, photons by wavelength
+  return NM.map((_, i) => d.channels.reduce((s, c) => s + d.counts[c] * (level[c] || 0) / 100 * d.on[c].spectrum[i], 0) * Math.exp(-d.absorb[i] * depth / 100));
+}
+
+// ---- files
+
+export const csv = d => ['led,emitter,channel,string,place,cluster,x_mm,y_mm', ...d.leds.map((l, i) => `D${i + 1},${l.channel},${d.channels.indexOf(l.channel) + 1},${l.string},${l.place},${l.cluster},${(l.x * 10).toFixed(2)},${(l.y * 10).toFixed(2)}`)].join('\n') + '\n';

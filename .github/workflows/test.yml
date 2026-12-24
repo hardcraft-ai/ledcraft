@@ -1,0 +1,36 @@
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  design:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node test/engine.mjs
+      - run: for f in examples/*.json; do node tools/ledcraft.mjs files $f out/$(basename $f .json) || exit 1; done
+      - run: node test/page.mjs
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: the lamp's logic, on this computer
+        working-directory: fw-pico
+        run: cc -Wall -Wextra -Werror -Ilamp -o /tmp/test_lamp test/test_lamp.c lamp/lamp.c -lm && /tmp/test_lamp
+      - name: toolchain
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; sudo apt-get update -q || true; sudo apt-get install -y -q --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib ninja-build
+      - uses: actions/cache@v4
+        with: { path: pico-sdk, key: pico-sdk-2.2.0 }
+      - run: test -d pico-sdk/src || (git clone -q --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git && git -C pico-sdk submodule update -q --init --depth 1)
+      - name: Pico 2 W
+        run: PICO_SDK_PATH=$PWD/pico-sdk cmake -G Ninja -S fw-pico -B build && ninja -C build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ledcraft-pico2_w
+          path: |
+            build/ledcraft-pico-full.uf2
+            build/ledcraft-pico.fw

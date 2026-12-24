@@ -1,0 +1,51 @@
+# From the design to a lamp on the bench
+
+> Not built yet. The pin numbers are the firmware's; the driver figures are from the makers' data sheets.
+
+```
+closed mains supply, 48 V DC ──► one LED driver per string ──► LEDs in series, on an aluminium board or stars
+                             └─► 5 V converter ──► Pico 2 W (VSYS)
+Pico GP2 … GP9 ──► dimming inputs, channels 1 … 8        GP26 ◄── temperature of the LED board
+all grounds joined at one point
+```
+
+## Drivers: three kinds, one setting in the design file
+
+| `driver` | Example | Dimming | Good for |
+|---|---|---|---|
+| `pwm` | Mean Well LDD-H module ([data sheet](https://www.meanwell.com/Upload/PDF/LDD-H/LDD-H-SPEC.PDF)) | 1 kHz straight from the pin, 0 to 100 % | The first lamp: no soldering of small parts. A camera may see stripes. The current is fixed by the model: set `mA` to it |
+| `analog` | Diodes AL8862 ([data sheet](https://www.diodes.com/assets/Datasheets/AL8862.pdf)) | 0.4 to 2.5 V from the pin through a filter, 10 to 100 %, then off | Steady current, nothing for a camera to see. No moonlight, a step at dawn |
+| `deep` | MPS MP24881 ([data sheet](https://www.farnell.com/datasheets/4555683.pdf)) | fast PWM of 10 kHz or more, down to 0.1 % | Moonlight and a smooth dawn on your own board |
+
+**One driver per string, never strings in parallel.** The strings of a channel share its dimming pin.
+An AL8862 string hangs between the driver and the supply, so every string needs both its wires; no common minus.
+
+**A pull-down on every dimming pin: 10 kΩ from the Pico's pin to ground.** An LDD-H with its dimming input open gives
+full light, and the pins are not driven while the Pico starts or is being programmed. With a filter, the pull-down goes on the
+Pico's side of the filter's resistor. For `analog` the filter is 10 kΩ and 1 µF: check with a meter that the input
+sees 0 V at 0 % and about 2.5 V at 100 %, and correct `++ch` if not.
+
+The driver takes at least 3 V from the supply: the engine lets a string have 85 % of the supply's voltage.
+
+## Heat
+
+About half of the power becomes heat in the LED board. The design page gives the watts: take a heatsink that keeps the board
+under 60 °C with it. A 10 kΩ NTC (B 3950) on the board, from GP26 to ground, and 10 kΩ from GP26 to 3.3 V. The firmware dims from
+60 °C, down to 20 % at 75 °C, and goes to 20 % if the sensor is missing: **without the sensor the lamp stays at 20 %.**
+
+## Above salt water
+
+- Mains voltage in a bought, closed, approved supply with isolated output, outside the reach of splashes, behind a residual-current device.
+- 60 V DC or less in the lamp. On wet skin even that is felt: cover every joint.
+- Coat the boards, drain the cables with a drip loop, use stainless or plastic fittings. Salt creeps.
+- Two ways of hanging, so that one failing does not drop the lamp into the water.
+- Bright blue and violet LEDs harm eyes: do not look into them, start at 5 %.
+
+## First light
+
+1. The controller alone: `++ver`, then the lines of `lamp.txt`, then `++lamp`.
+2. One driver and one string, a current meter in the string: `++set 5 for 60`, then 50 and 100. The current is what the driver's
+   resistor or model says.
+3. All strings at 30 % for an hour, watching `temp_c` in `++lamp`.
+4. Restart the controller with the supply on: the lamp stays dark until the firmware runs.
+5. Only then above the tank, with the slow start on: `++ramp`.

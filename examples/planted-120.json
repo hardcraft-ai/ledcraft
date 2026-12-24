@@ -1,0 +1,6 @@
+{
+  "name": "planted-120",
+  "preset": "planted-high",
+  "tank": { "width": 120, "depth_front_back": 50, "water": 50 },
+  "target": { "depth": 45 }
+}

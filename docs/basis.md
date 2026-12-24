@@ -1,0 +1,71 @@
+# What the figures rest on
+
+Everything the engine assumes, where it comes from, and how sure it is. Written so that a person or an AI assistant can
+correct one figure without guessing why it is there.
+
+## Water
+
+- **Pure water**: absorption by wavelength as measured by Pope and Fry (1997), from the table at
+  <https://omlc.org/spectra/water/data/pope97.txt>, turned into 1/m. At 450 nm it is 0.009, at 660 nm 0.41: through
+  60 cm, 99 % of the blue and 78 % of the red is left.
+- **Yellowness** (`tint`): what dissolved matter absorbs, given at 440 nm and falling with wavelength as
+  exp(−0.015 · (nm − 440)). The defaults, 0.10 1/m for a reef and 0.40 1/m for a planted tank, are **our assumption**. Tannins
+  from wood give much more. Measure it if you can: the same light at two depths.
+- Scattering is left out. In a tank, the spreading of the light takes more than the water does.
+
+## Light
+
+- A lens is taken as an even bell: intensity falls as a power of the cosine, to half at half the beam angle. Real lenses
+  have edges and rings: use the maker's curve, or measure, before a large order.
+- The surface is flat and the refractive index 1.34 for all water. Reflection by Fresnel's formulas. Ripples move light
+  about but do not change the mean much.
+- `optics` 0.88: what passes a lens. `cover` 0.92: what passes one clean cover glass; use 1 without. Typical values;
+  salt on the glass takes more.
+- Glass walls send much of the light that hits them back into the tank. That is **left out**: near the walls the real
+  figure should be higher than the page says.
+- PAR here is the photons from 400 to 700 nm on a level surface, µmol/m²/s.
+
+## How much light
+
+| Preset | Middle of | Source |
+|---|---|---|
+| SPS 275 | 200 to 350 | Bulk Reef Supply, [lighting schedule](https://bulkreefsupply.com/content/post/best-reef-tank-lighting-schedule) |
+| LPS 100 | 50 to 150 | Bulk Reef Supply, [PAR and schedules](https://www.bulkreefsupply.com/content/post/par-and-reef-tank-lighting-schedules-whats-the-ideal-program-for-led-aquarium-lighting-reef-faqs) |
+| Soft corals 75 | 75 to 150, its low end | the first of the two |
+| Demanding plants 100, easy 30 | sources disagree by a factor of three | [Aquarium Co-Op](https://aquariumcoop.com/blogs/aquarium/par-for-planted-tanks) calls 40 and up high; [BucePlant](https://buceplant.com/blogs/aquascaping-guides-and-tips/lighting-requirements-for-a-planted-aquarium) calls 75 to 100 low |
+
+These are shops' advice, not science, and species differ. The colour mixes and the length of the day are our starting
+points within what those sources describe.
+
+## The slow start
+
+- **Reef: 50 days from 50 %**, as the [Red Sea ReefLED G2 manual](https://g1.redseafish.com/wp-content/uploads/2025/02/ReefLED-G2-Manual_ENG_V25B-portrait.pdf)
+  advises for tanks new to LEDs. Look at the corals every day and lengthen it if they pale.
+- **Planted: 28 days from 50 %** is **ours**. The published advice shortens the day instead:
+  [Tropica](https://tropica.com/en/guide/get-the-right-start/growing-in/) says 6 hours for the first two or three weeks.
+
+## LEDs
+
+`designer/data.js` holds typical 3535-size LEDs at 700 mA with a warm chip, on the careful side:
+
+- Royal blue, deep red and white: Cree's [XP-G3 data sheet](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8859/XLamp_XPG3.pdf)
+  gives more light per watt at 350 mA (about 70 % of the power for royal blue, 80 % for red); the cheaper parts many
+  will buy give less.
+- Violet: parts differ from 28 % to 53 %. We use 45 %, and **found no confirmed figure for 420 nm**.
+- Blue, cyan and green: from an older data sheet and rough conversion from lumens. The least sure figures here.
+- Efficiency falls by 12 % from zero to 700 mA, in a straight line: an approximation.
+
+When a part is chosen, put its own figures into the design file:
+
+```json
+"emitters": { "royal": { "name": "Maker PART 450 nm", "lines": [[450, 20, 1]], "wpe": 0.62, "vf": 2.9, "max": 2000 } }
+```
+
+`lines` is `[peak nm, width at half height nm, share of the power]`, one line for a coloured LED and two for a white; `wpe` is light
+power out by electric power in, at 700 mA and the temperature it will have. Photons per joule are nm / 119.6.
+
+## Checking a built lamp
+
+Until someone does this, the figures are calculated only. With a PAR meter: every colour alone at full current, under a
+cluster and between clusters, in air, at 10 cm and at the target depth. Compare with the page, write both down with the
+meter's name, and open an issue. That is the most valuable thing to add to this repository.

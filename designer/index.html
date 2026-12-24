@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedCraft: design an aquarium lamp</title>
+<meta name="description" content="Draw your tank, choose what lives in it, and see the LEDs, the light in the water and the parts of a lamp made for it.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232348d8'/><circle cx='8' cy='8' r='3' fill='%23f4eddc'/></svg>">
+<link rel="stylesheet" href="designer.css">
+</head>
+<body>
+<header>
+  <h1>Led<b>Craft</b></h1>
+  <p>A lamp made for your tank. Nothing here has been measured on a real lamp yet: the figures are calculated.</p>
+  <nav><a href="https://github.com/hardcraft-ai/ledcraft">Code, firmware and AI skills</a><a href="https://hardcraft.ai">hardcraft.ai</a></nav>
+</header>
+<main>
+  <form id="form" autocomplete="off">
+    <fieldset><legend>What lives there</legend>
+      <label class="wide">Tank <select data-at="preset" id="preset"></select></label>
+      <label title="Photosynthetic light (PAR), µmol/m²/s">Light wanted <span><input type="number" data-at="target.par" min="1" max="1000" step="5"> PAR</span></label>
+      <label>at the depth of <span><input type="number" data-at="target.depth" min="0" max="300" step="1"> cm</span></label>
+      <label>Day length <span><input type="number" data-at="target.hours" min="1" max="16" step="0.5"> h</span></label>
+      <label>Midday at <span><input type="time" data-at="day.noon"></span></label>
+    </fieldset>
+    <fieldset><legend>Tank</legend>
+      <label class="wide">Shape <select id="shape"><option value="rect">Rectangle</option><option value="corner">Corner triangle</option><option value="bow">Bow front</option><option value="round">Round</option><option value="ell">L shape</option><option value="own">Own shape: drag the corners</option></select></label>
+      <label>Width <span><input type="number" data-at="tank.width" min="5" max="1000"> cm</span></label>
+      <label>Front to back <span><input type="number" data-at="tank.depth_front_back" min="5" max="1000"> cm</span></label>
+      <label>Water depth <span><input type="number" data-at="tank.water" min="5" max="300"> cm</span></label>
+      <label>Yellowness <span><input type="number" data-at="target.tint" min="0" max="10" step="0.05"> 1/m</span></label>
+    </fieldset>
+    <fieldset><legend>Lamp</legend>
+      <label>Above the water <span><input type="number" data-at="lamp.height" min="2" max="200"> cm</span></label>
+      <label>Lens <span><input type="number" data-at="lamp.beam" min="20" max="120" step="5"> °</span></label>
+      <label>Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
+      <label>From the edge <span><input type="number" data-at="lamp.margin" min="0" max="200"> cm</span></label>
+      <label>Current <span><input type="number" data-at="drive.mA" min="50" max="3000" step="50"> mA</span></label>
+      <label>Supply <span><input type="number" data-at="drive.supply" min="5" max="60"> V</span></label>
+      <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
+    </fieldset>
+    <fieldset><legend>LEDs</legend>
+      <table id="mix"><thead><tr><th>LED<th>Light, %<th>Count<th>Midday</tr></thead><tbody></tbody></table>
+      <label class="wide">Add <select id="add"><option value="">another LED…</option></select></label>
+      <button type="button" id="auto" hidden>Back to calculated counts and places</button>
+    </fieldset>
+    <p id="error" role="alert"></p>
+  </form>
+
+  <div id="views">
+    <section class="view big">
+      <h2>In the tank</h2>
+      <canvas id="tank" tabindex="0" role="img" aria-label="The tank and its light in three dimensions"></canvas>
+      <p class="hint">Drag to turn. <label><input type="radio" name="look" value="eye" checked> as it looks</label> <label><input type="radio" name="look" value="par"> amount of light</label></p>
+    </section>
+    <section class="view big">
+      <h2>From above <small id="planwhat"></small></h2>
+      <canvas id="plan" role="img" aria-label="Light at the chosen depth, seen from above, with the LEDs"></canvas>
+      <p class="hint"><label>Depth <input type="range" id="depth" min="0" step="1"> <output id="depthout"></output></label> <label><input type="checkbox" id="leds" checked> LEDs</label> <span>Drag a cluster to move it; double-click adds one, or removes the one under it.</span></p>
+      <div id="scale"></div>
+    </section>
+    <section class="view wide" id="dayview">
+      <h2>The day <small id="daywhat"></small></h2>
+      <svg id="day" role="img" aria-label="Level of every channel through the day"></svg>
+      <p class="hint"><button type="button" id="play">▶ Play the day</button> <label class="grow"><input type="range" id="minute" min="0" max="1439" step="1" aria-label="Time of day"></label> <output id="minuteout"></output></p>
+    </section>
+    <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
+    <section class="view"><h2>Colours in the water</h2><svg id="spec" role="img" aria-label="Spectrum at the surface and at the target depth"></svg></section>
+    <section class="view"><h2>In figures</h2><dl id="facts"></dl></section>
+    <section class="view"><h2>Worth a look</h2><ul id="notes"></ul></section>
+    <section class="view"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
+    <section class="view"><h2>Take it with you</h2>
+      <p>The design file is what an AI assistant with the LedCraft skill, and the command line tool, go on from.</p>
+      <p class="row"><button type="button" data-get="json">Design file</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button><button type="button" id="open">Open a design…</button><input type="file" id="file" accept=".json,application/json" hidden></p>
+      <pre id="commands" class="scroll"></pre>
+    </section>
+  </div>
+</main>
+<div id="tip" hidden></div>
+<script type="module" src="designer.js"></script>
+</body>
+</html>
