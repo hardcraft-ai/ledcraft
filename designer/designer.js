@@ -362,7 +362,7 @@ function dressed(scene, text, files, folder) {
 const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 'too close'], [m.edge, 'at the edge'], [m.courtyard, 'parts on each other'], [m.keepout, 'in a kept-out area']].filter(q => q[0]).map(q => q.join(' ')).join(', ');
 function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
-  document.querySelector('[data-get=board]').disabled = !made; $('noboards').hidden = !!made;
+  document.querySelector('[data-get=board]').disabled = !made; $('noboards').hidden = made?.of === isFor(); $('noboardswhy').textContent = made ? 'The boards were made before you changed the design: make them again.' : 'No circuit boards are in it yet.';
   $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
   if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : `✓ All connected${made.took ? `, routed in ${made.took}` : ''}. Not built or tested by anyone yet.`;
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
@@ -464,10 +464,10 @@ document.querySelectorAll('[data-get]').forEach(b => b.onclick = async () => {
   if (kind === 'txt') save(`${name}-lamp.txt`, E.commands(d).join('\n') + '\n', 'text/plain');
   if (kind === 'link') { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }
 });
-// ---- the three steps: the tank, the boards, the price. The page is one; a step shows its part
+// ---- the four steps: the tank, the light, the boards, the price. The page is one; a step shows its part
 
 let stage = 0;
-const NEXT = { 1: 'Next: boards and light →', 2: 'Next: what it costs →' };
+const NEXT = { 1: 'Next: light and LEDs →', 2: 'Next: make the boards →', 3: 'Next: what it costs →' };
 function go(n, quiet) {
   if (n === stage) return; stage = n; document.body.dataset.step = n;
   document.querySelectorAll('[data-go]').forEach(b => { const k = +b.dataset.go; if (k === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('done', k < n); });
@@ -476,8 +476,8 @@ function go(n, quiet) {
   if (d) { draw(); money(); }
 }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
-$('back').onclick = () => go(stage - 1); $('toboards').onclick = () => { go(2); $('boardview').scrollIntoView(); };
-$('next').onclick = () => stage < 3 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
+$('back').onclick = () => go(stage - 1); $('toboards').onclick = () => go(3);
+$('next').onclick = () => stage < 4 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
 
 // ---- the price (cost.js)
 
@@ -487,10 +487,10 @@ const rowsOf = (title, rows, total) => rows ? [heads(title, 'Price'), ...rows.ma
 function money() {
   const o = d.order, c = C.cost(d);
   $('where').textContent = c?.total ? `about ${C.range(c.total)}` : '';
-  if (stage !== 3) return;
+  if (stage !== 4) return;
   $('costtotal').textContent = c?.total ? C.range(c.total) : c ? C.NO_TOTAL : 'Prices are worked out for boards over the tank only';
   $('costwhat').textContent = c?.total ? `${o.lamps > 1 ? `${o.lamps} lamps, ${C.range(c.each)} each; ` : ''}tax of ${o.tax} % included, boards from ${c.best.name}` : '';
-  $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 2.';
+  $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 3.';
   for (const id of ['fabs', 'sizes', 'makes', 'houserows', 'camerarows', 'partrows']) $(id).replaceChildren();
   $('driversnote').textContent = c ? C.DRIVERS_GOING : '';
   if (!c) return;
@@ -508,7 +508,7 @@ async function bring(f) {                               // a ZIP, a design or a 
   try {
     const got = await K.open(f.name, new Uint8Array(await f.arrayBuffer()));
     take(got.design);
-    if (got.board) { go(2); await openBoards(got.board); }
+    if (got.board) { go(3); await openBoards(got.board); }
     $('took').textContent = `Opened ${f.name}: ${got.board ? `the design and its board${made.list.length > 1 ? 's' : ''}` : 'the design'}.`;
   } catch (e) { $('took').textContent = e instanceof SyntaxError ? 'That file is broken.' : e.message; }
 }
