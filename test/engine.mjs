@@ -119,6 +119,13 @@ for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], 
   assert.match(C.report(E.design({ tank: { width: 120 } })), /\*\*These boards are too large/);
   for (const [bad, what] of [[{ order: { lamps: 0 } }, /order.lamps/], [{ order: { assembled: 0 } }, /order.assembled/], [{ order: { solder: 'magic' } }, /order.solder/], [{ order: { housing: 'x' } }, /order.housing/], [{ order: { tax: -1 } }, /order.tax/], [{ camera: 'top' }, /camera/]]) assert.throws(() => E.design(bad), what);
 }
+// the finished lamp: every surface has a name and a price, no other is taken; it costs more built than bought in parts
+for (const [frame, all] of Object.entries(H.FINISHES)) for (const finish of Object.keys(all)) {
+  const d = E.design({ tank: { width: 100 }, housing: { frame, finish } }), b = C.built(d); assert.equal(d.house.finish.name, all[finish].name); assert.ok(H.shopping(d, 8).some(r => r[1].includes(all[finish].how)), finish);
+  near(b.total.low, b.rows.reduce((s, r) => s + r.low, 0), 0.01, finish); assert.ok(b.total.low > C.cost(d).total.low && b.total.low < b.total.high, finish); assert.ok(b.rows.every(r => r.low > 0 && r.low <= r.high), finish);
+}
+assert.throws(() => E.design({ housing: { frame: 'oak', finish: 'bronze' } }), /housing.finish/); assert.throws(() => E.design({ housing: { lid: 'plywood', lid_finish: 'black' } }), /housing.lid_finish/);
+assert.ok(C.built(E.design({ tank: { width: 120 } })).rows.some(r => /by hand/.test(r.what)), 'boards too large for the maker are soldered by hand'); assert.equal(C.built(E.design({ housing: { frame: 'none' } })), null);
 // the camera hangs on an end of the tank, whatever its shape, and looks inwards
 for (const s of ['rect', 'bow', 'corner', 'round', 'hex', 'trapezoid', 'l']) { let o; try { o = E.design({ tank: { shape: s, width: 90, depth_front_back: 60 } }).tank.outline; } catch { continue; } const c = camera(o); assert.ok(E.inside(o, c.at[0] - 2 * c.out[0], c.at[1] - 2 * c.out[1]) && !E.inside(o, c.at[0] + 2 * c.out[0], c.at[1] + 2 * c.out[1]), s); assert.ok(Math.abs(c.out[0]) > 0.6, s); }
 // seen from the front, y = 0: a bow bends towards one, a corner tank's right angle is at the back

@@ -21,6 +21,7 @@
     <li><button type="button" data-go="2"><i>2</i> <span>Light and LEDs<small>how much, which colours, the day</small></span></button></li>
     <li><button type="button" data-go="3"><i>3</i> <span>Make the boards<small>size, supply, routed here</small></span></button></li>
     <li><button type="button" data-go="4"><i>4</i> <span>What it costs<small>makers compared, files</small></span></button></li>
+    <li><button type="button" data-go="5"><i>5</i> <span>The finished lamp<small>its look, have it built</small></span></button></li>
   </ol>
   <button type="button" id="open">Open a saved design…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden>
 </nav>
@@ -85,14 +86,19 @@
       <label class="wide">Soldering <select data-at="order.solder"><option value="self">I solder everything</option><option value="leds">The maker solders the LED side</option><option value="both">The maker solders both sides</option></select></label>
       <label class="wide housed">Housing <select data-at="order.housing"><option value="self">I saw, drill and build it</option><option value="cut">Lid and shield cut to order, I build it</option><option value="made">A workshop builds it</option></select></label>
     </fieldset>
+    <fieldset data-steps="5" id="finish"><legend>Finish</legend>
+      <div class="wide" id="finishes"></div>
+      <label class="wide housed">It stands or hangs <select data-at="housing.hang"><option value="legs">On legs on the glass</option><option value="wires">On wires from the ceiling</option></select></label>
+      <label class="wide">Lamps <span><input type="number" data-at="order.lamps" min="1" max="100" step="1"></span></label>
+    </fieldset>
     <p id="error" role="alert"></p>
   </form>
 
   <div id="views">
-    <section class="view wide" id="wholeview" data-steps="1">
-      <h2>On your tank <small id="wholewhat"></small></h2>
+    <section class="view wide" id="wholeview" data-steps="1 5">
+      <h2><span id="wholetitle">On your tank</span> <small id="wholewhat"></small></h2>
       <canvas id="whole" role="img" aria-label="The finished lamp over your tank, in three dimensions, with plants and animals of the kind it is for"></canvas>
-      <p class="hint">Drag to turn, two fingers or the wheel to come nearer. <button type="button" id="apart" aria-pressed="false">Take it apart</button> <button type="button" id="picture">Save the picture</button> <label class="grow">Time of day <input type="range" id="hour" min="0" max="1439" step="1"></label> <output id="hourout"></output></p>
+      <p class="hint">Drag to turn, two fingers or the wheel to come nearer. <button type="button" id="closer" aria-pressed="false">Closer to the lamp</button> <button type="button" id="apart" aria-pressed="false">Take it apart</button> <button type="button" id="picture">Save the picture</button> <label class="grow">Time of day <input type="range" id="hour" min="0" max="1439" step="1"></label> <output id="hourout"></output></p>
       <p class="hint" id="wholenote">Drawn from your design's own measures; nobody has built one yet. The animals and plants are examples, not advice on what fits together.</p>
     </section>
     <section class="view big" data-steps="2">
@@ -147,6 +153,28 @@
       <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, the housing with its cutting list and drawings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
       <p class="row"><button type="button" data-get="json">Design (JSON)</button><button type="button" data-get="board" disabled>Board (KiCad)</button><button type="button" data-get="skills">AI skills</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button></p>
       <pre id="commands" class="scroll"></pre>
+    </section>
+    <section class="view wide" data-steps="5" id="quoteview">
+      <h2>Have it built for you <small id="quotewhat"></small></h2>
+      <p id="quotetotal"></p>
+      <p class="hint" id="quotenote"></p>
+      <div id="quotesides">
+        <table id="quoterows" class="money"></table>
+        <div id="quoteask">
+          <p>You pay for the parts and the work, not for the design: the same files are free in step 4, and anyone may build from them.</p>
+          <p id="quoteaway"><a id="quotelink" class="button">Ask for a quote at ledcraft.hardcraft.ai</a></p>
+          <form id="quote" hidden novalidate>
+            <label>Email <input type="email" name="email" autocomplete="email" maxlength="120" required></label>
+            <label>Country it goes to <input type="text" name="country" autocomplete="country-name" maxlength="80" required></label>
+            <label>Anything we should know (optional) <textarea name="message" rows="3" maxlength="2000"></textarea></label>
+            <div class="trap" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></div>
+            <div id="quotecheck"></div>
+            <button type="submit" class="main" data-umami-event="ledcraft-quote">Ask for a quote</button>
+            <p id="quotesaid" role="status"></p>
+            <p class="small">Sent: what you write here, this design and the estimate. We use them to answer you by email, for nothing else, and delete them after two years at the latest. Asking binds neither you nor us.</p>
+          </form>
+        </div>
+      </div>
     </section>
   </div>
 </main>

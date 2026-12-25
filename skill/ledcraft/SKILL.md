@@ -26,7 +26,8 @@ Two or three questions at a time, in the user's own words, and take what they al
 6. **Is there a power supply already?** An old laptop's (19 V, 65 to 90 W) runs a small lamp: `"supply": 19`, the lowest voltage it will get.
 
 7. **What should it look like?** By default a frame of oak with a grey aluminium lid, one quiet fan, on legs that stand on the glass:
-   `"housing": { "frame": "oak", "lid": "aluminium", "hang": "legs", "fan": true, "rim": 3 }`. Else `"aluminium"` frame, `"plywood"` lid, `"wires"` from the ceiling;
+   `"housing": { "frame": "oak", "finish": "oiled", "lid": "aluminium", "lid_finish": "silver", "hang": "legs", "fan": true, "rim": 3 }`. Finishes: oak `oiled`, `white`, `dark`, `black`;
+   aluminium `silver`, `black`, `bronze`, `white`; lid of aluminium `silver`, `black`, `white`, of plywood `birch`. They change the look and the price, not the light. Else `"aluminium"` frame, `"plywood"` lid, `"wires"` from the ceiling;
    `rim` is the glass above the water in cm. `"frame": "none"`: bare boards, for a hood they have. A closed hood gets warm: `"cooling": { "ambient": 35 }`.
 
 8. **A camera too?** `"camera": "side"`: a small box with night vision on the rim at an end glass, for coral spawning, a time-lapse, night life.

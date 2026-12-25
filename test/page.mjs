@@ -9,7 +9,13 @@ import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname, types = { html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm' };
+// the form's own server, played: a check that always passes, and what was sent kept
+let posted = null;
 const server = createServer((q, a) => {
+  if (q.url.startsWith('/api/forms/')) {
+    if (q.method === 'POST') { let s = ''; q.on('data', b => { s += b; }).on('end', () => { posted = Object.fromEntries(new URLSearchParams(s)); a.writeHead(200, { 'content-type': 'application/json' }); a.end('{"ok":true,"nro":1}'); }); return; }
+    const js = q.url.endsWith('.js'); a.writeHead(200, { 'content-type': js ? 'text/javascript' : 'application/json' }); a.end(js ? "customElements.define('altcha-widget', class extends HTMLElement { connectedCallback() { this.innerHTML = '<input type=hidden name=altcha value=passed>'; } });" : '{}'); return;
+  }
   try { const p = normalize(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'); const b = readFileSync(join(root, p)); a.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
@@ -160,6 +166,18 @@ try {
   await run('document.getElementById("play").click()');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
   for (const n of [1, 2, 3, 4]) { await step(n); await rest(200); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), `nothing runs over the side in step ${n}`); }
+  // step 5: the finished lamp close by, in another finish, and somebody asked to build it
+  await send('Emulation.clearDeviceMetricsOverride'); await step(4); await next(); assert.deepEqual([await shown('#wholeview'), await shown('#quoteview'), await shown('#costview')], [true, true, false]);
+  const press = t => run(`[...document.querySelectorAll('#finishes button')].find(b => b.textContent.startsWith(${JSON.stringify(t)})).click()`), coat = () => run(`${world}?.d.house?.finish.id`);
+  const total = await run('document.getElementById("quotetotal").textContent'); assert.match(total, /^€\d+ to \d+$/); assert.equal(await run('document.querySelectorAll("#finishes button").length'), 12);
+  await press('Black oak'); assert.equal((await design()).housing.finish, 'black'); assert.notEqual(await run('document.getElementById("quotetotal").textContent'), total, 'another surface, another price');
+  for (let i = 0; i < 100 && await coat() !== 'black'; i++) await rest(100); assert.equal(await coat(), 'black', 'the picture follows'); await press('Birch plywood'); assert.equal((await design()).housing.lid, 'plywood');
+  for (let i = 0; i < 50 && !(await shown('#quote')); i++) await rest(100); assert.ok(await shown('#quote') && !(await shown('#quoteaway')));
+  const ask = () => run('document.querySelector("#quote [type=submit]").click()'), said = () => run('document.getElementById("quotesaid").textContent');
+  await ask(); assert.match(await said(), /email address/); assert.equal(posted, null, 'nothing goes without an address');
+  await run('{ const f = document.getElementById("quote"); f.email.value = "a@example.com"; f.country.value = "Finland"; }'); await ask(); for (let i = 0; i < 50 && !/^Thank/.test(await said()); i++) await rest(100);
+  assert.match(await said(), /^Thank you/); assert.equal(posted.email, 'a@example.com'); assert.match(posted.lamp, /black oak, birch plywood lid/); assert.match(posted.estimate, /^€/); assert.equal(new URL(posted.link).hash, await run('location.hash'), 'the design goes with it');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await rest(300); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), 'nothing runs over the side in step 5');
   assert.deepEqual(wrong, []);
   console.log('ok');
 } finally {
