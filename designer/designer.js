@@ -331,10 +331,11 @@ const ask = (req, tell) => new Promise((ok, no) => {
 });
 // PCBCraft's own view, in a frame: loaded when the first board is there to be seen
 let viewer = null;
+const fromView = e => e.origin === location.origin && e.data?.from === 'board'; // not by its source: iOS 27 gives another object there
 function look(m) {
   viewer ??= new Promise(ok => {
-    addEventListener('message', function ready(e) { if (e.source === $('pcb').contentWindow && e.data?.type === 'ready') { removeEventListener('message', ready); ok($('pcb').contentWindow); } });
-    addEventListener('message', e => { if (e.source === $('pcb').contentWindow && e.data?.type === 'trouble') $('boardnotes').append(Object.assign(document.createElement('li'), { className: 'look', textContent: e.data.text })); });
+    addEventListener('message', function ready(e) { if (fromView(e) && e.data.type === 'ready') { removeEventListener('message', ready); ok($('pcb').contentWindow); } });
+    addEventListener('message', e => { if (fromView(e) && e.data.type === 'trouble') $('boardnotes').append(Object.assign(document.createElement('li'), { className: 'look', textContent: e.data.text })); });
     $('pcb').hidden = false;                            // before it loads: a frame out of sight has no size
     $('pcb').src = new URL('viewer/board.html', import.meta.url);
   });
@@ -352,7 +353,7 @@ function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
   document.querySelector('[data-get=board]').disabled = !made;
   $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
-  if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : '✓ All connected. Not built or tested by anyone yet.';
+  if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : `✓ All connected${made.took ? `, routed in ${made.took}` : ''}. Not built or tested by anyone yet.`;
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
 }
 const words2 = notes => $('boardnotes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
@@ -362,14 +363,51 @@ function showBoard(after) {
   $('boardwhat').textContent = `${made.list.length > 1 ? `${b.title}: ` : ''}` + (b.what || `${size(b.scene)}, ${b.scene.parts.length} parts`);
   look({ type: 'board', ...dressed(b.scene, made.files[b.path], made.files, folder), say: `${b.title}: ${b.metrics.vias} vias`, after, fresh: !after });
 }
+// While one waits: a phone routes for a minute or more. What is being done, how far, and something about this lamp.
+const pause = { timer: 0, lock: null };
+function wait(on) {
+  clearInterval(pause.timer); $('wait').hidden = !on;
+  pause.lock?.then(l => l?.release()).catch(() => {}); pause.lock = null;
+  if (!on) return;
+  pause.lock = navigator.wakeLock?.request('screen').catch(() => null) ?? null; // the screen stays on
+  Object.assign(pause, { start: performance.now(), what: 'Placing the parts', part: 0, from: 0, share: 1 });
+  $('waitleds').replaceChildren(...[...Array(24)].map((_, k) => { const i = document.createElement('i'); i.style.setProperty('--c', d.set[d.channels[k % d.channels.length]].colour); return i; }));
+  const f = d.target_field;
+  pause.facts = [
+    `This lamp: ${d.leds.length} LEDs in ${d.strings.length} strings, one driver each.`,
+    'The router lays every net, then takes up those in each other\'s way and lays them anew.',
+    `At the target depth: ${f.mean.toFixed(0)} µmol/m²/s on average, ${Math.round(100 * f.min / f.mean)} % of it at the darkest place.`,
+    ...(d.panels?.list.length > 1 ? [`${d.panels.list.length} boards hang over the tank, joined by ready-made flat cables.`] : []),
+    'All of this happens on your own device: nothing is sent anywhere.',
+  ];
+  waitTick(); pause.timer = setInterval(waitTick, 500);
+}
+const lasted = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`; };
+function waitTick() {
+  const ms = performance.now() - pause.start, done = pause.from + pause.share * pause.part;
+  $('waitwhat').textContent = pause.what; $('waittime').textContent = lasted(ms);
+  $('waitbar').value = done;
+  [...$('waitleds').children].forEach((e, i, all) => e.classList.toggle('on', i < done * all.length));
+  $('waitfact').textContent = ms > 15000 && ms % 24000 > 16000 ? 'A phone or a tablet can take some minutes. Keep this page in view: out of sight it stops.' : pause.facts[Math.floor(ms / 8000) % pause.facts.length];
+}
+// How far: every net laid once, then rounds that take crossings away, then rounds that shorten
+function waitFor(p, laid, nets) {
+  if (p.live) for (const n of p.live) laid.add(n[0]);
+  if (p.stage === 'negotiate') laid.round = p.iter;
+  if (p.stage === 'optimize') laid.short = p.iter;
+  const at = laid.short ? 0.65 + 0.35 * Math.min(1, laid.short / 4) : laid.round ? 0.2 + 0.45 * (1 - 0.75 ** laid.round) : 0.2 * Math.min(1, laid.size / nets);
+  pause.part = Math.max(pause.part, at);
+  pause.what = `${pause.title}: ` + (laid.short ? `shortening the tracks, round ${laid.short + 1}` : laid.round ? `taking crossings away, round ${laid.round + 1}` : `laying the tracks, ${Math.min(laid.size, nets)} of ${nets} nets`);
+}
 // Routes one board's text and shows it as it goes
 async function route(title, text, project) {
-  const start = performance.now(), first = await ask({ op: 'view', board: text });
+  const first = await ask({ op: 'view', board: text });
   look({ type: 'board', scene: first.scene, say: title, fresh: true }); look({ type: 'route_start' });
   worker.busy = true; stale();
+  const laid = new Set(), nets = first.metrics?.nets || first.scene.nets?.length || 1; pause.title = title; pause.part = 0; waitFor({}, laid, nets);
   const a = await ask(routing(text, project, true), p => {
     if (p.live?.length) look({ type: 'live', live: p.live });
-    if (p.missing !== undefined) $('boardnow').textContent = `${title}: routing, ${p.missing} left, ${((performance.now() - start) / 1000).toFixed(0)} s`;
+    waitFor(p, laid, nets);
   });
   return a;
 }
@@ -379,18 +417,19 @@ $('make').onclick = async () => {
   try {
     let said = [];
     if (d.drive.driver !== 'pwm') { put('drive.driver', 'pwm'); update(); said = [{ level: 'look', text: 'The driver was changed to the PWM kind: the board carries those modules.' }]; }
-    $('boardnow').textContent = 'Placing the parts…'; await new Promise(r => setTimeout(r, 30));
+    $('boardnow').textContent = ''; wait(true); await new Promise(r => setTimeout(r, 60));
     const design = d, from = structuredClone({ ...input, name: d.name }), of = isFor(), list = B.boards(design), done = [];
     words2([...said, ...list.flatMap(b => b.notes)]); made = null;
-    for (const b of list) { const n = K.boardName(design, b); done.push(await route(b.title, B.pcb(design, b, n, from), B.project(b, n))); }
-    next = { of, files: K.boardFiles(design, list, from, done.map(a => a.board)), list: list.map((b, i) => ({ title: b.pieces > 1 ? `${b.title}, ${b.pieces} alike` : b.title, path: (b.id ? b.id + '/' : '') + K.boardName(design, b) + '.kicad_pcb', scene: done[i].scene, metrics: done[i].metrics,
+    for (const [i, b] of list.entries()) { pause.from = i / list.length; pause.share = 1 / list.length; const n = K.boardName(design, b); done.push(await route(b.title, B.pcb(design, b, n, from), B.project(b, n))); }
+    next = { of, took: lasted(performance.now() - pause.start), files: K.boardFiles(design, list, from, done.map(a => a.board)), list: list.map((b, i) => ({ title: b.pieces > 1 ? `${b.title}, ${b.pieces} alike` : b.title, path: (b.id ? b.id + '/' : '') + K.boardName(design, b) + '.kicad_pcb', scene: done[i].scene, metrics: done[i].metrics,
       what: `${b.w} × ${b.h} mm, ${b.copper === 1 ? 'one layer on aluminium' : b.metal ? 'two layers on aluminium' : 'two layers of FR-4'}, ${b.parts.length} parts${b.amps ? `, up to ${b.amps.toFixed(1)} A at ${design.drive.supply} V` : ''}` })) };
-  } catch (e) { made = before && e.message !== 'Stopped.' ? before : null; if (worker) worker.busy = false; stale(); $('boardnow').textContent = e.message; return; }
-  worker.busy = false; made = next; at = 0; stale(); showBoard(made.list.length === 1);
+  } catch (e) { wait(false); made = before && e.message !== 'Stopped.' ? before : null; if (worker) worker.busy = false; stale(); $('boardnow').textContent = e.message; return; }
+  wait(false); worker.busy = false; made = next; at = 0; stale(); showBoard(made.list.length === 1);
 };
 $('again').onclick = async () => {                      // the parts of the board shown stay where they are, moved by hand perhaps
   const was = made, b = was.list[at], pro = was.files[b.path.replace(/pcb$/, 'pro')];
-  try { const a = await route(b.title, was.files[b.path], pro); made = { ...was, files: { ...was.files, [b.path]: a.board }, list: was.list.map(q => q === b ? { ...b, scene: a.scene, metrics: a.metrics } : q) }; worker.busy = false; stale(); showBoard(true); } catch (e) { made = was; if (worker) worker.busy = false; stale(); showBoard(); $('boardnow').textContent = e.message; }
+  wait(true); $('boardnow').textContent = '';
+  try { const a = await route(b.title, was.files[b.path], pro); made = { ...was, took: lasted(performance.now() - pause.start), files: { ...was.files, [b.path]: a.board }, list: was.list.map(q => q === b ? { ...b, scene: a.scene, metrics: a.metrics } : q) }; worker.busy = false; stale(); showBoard(true); } catch (e) { made = was; if (worker) worker.busy = false; stale(); showBoard(); $('boardnow').textContent = e.message; } finally { wait(false); }
 };
 async function openBoards(files) {
   if (worker?.busy) worker.stop();

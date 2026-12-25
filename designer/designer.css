@@ -35,4 +35,15 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem .8rem; margin: 
 #pcb { display: block; width: 100%; height: min(75vh, 44rem); border: 0; border-radius: .4rem; background: #0b0e14; } #pcb[hidden] { display: none; } #boardview .row { align-items: center; } #boardnow { color: var(--dim); font-size: .86rem; } button.main { background: var(--green); color: #fffaf0; border-color: var(--green); font-weight: 600; } button:disabled { opacity: .5; cursor: default; } #took:empty, .notes:empty { display: none; } #boardview .notes { margin-top: .5rem; }
 body.over::after { content: "Drop it: ZIP, design or board"; position: fixed; inset: 1rem; display: grid; place-items: center; font-size: 2rem; background: #f4eddce6; border: 3px dashed var(--green); border-radius: 1rem; z-index: 20; }
 
+/* waiting for the board: LEDs that come on as it gets further, and light running past them. Moved by transform and
+   opacity alone, so that it runs on while the page itself is busy. */
+#wait { margin: .7rem 0; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--back); }
+#wait p { margin: 0; } #waitwhat { font-weight: 600; } #waittime { color: var(--dim); font-variant-numeric: tabular-nums; margin-left: .4rem; } #waitfact { color: var(--dim); font-size: .9rem; min-height: 2.8em; }
+#waitleds { position: relative; display: flex; justify-content: space-between; margin: .8rem 0 .5rem; overflow: hidden; border-radius: .4rem; padding: .35rem; }
+#waitleds i { width: clamp(.45rem, 1.6vw, .9rem); aspect-ratio: 1; border-radius: 50%; background: var(--c); opacity: .18; transition: opacity .6s; } #waitleds i.on { opacity: 1; }
+#waitleds::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, #fffaf0cc 50%, transparent 65%); animation: glint 2.2s linear infinite; will-change: transform; }
+@keyframes glint { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+@media (prefers-reduced-motion: reduce) { #waitleds::after { animation: none; opacity: 0; } }
+#waitbar { display: block; width: 100%; height: .45rem; accent-color: var(--green); margin-bottom: .5rem; }
+
 [hidden] { display: none !important; }
