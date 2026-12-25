@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-// From a design to a circuit board: one board with the LEDs at their places, a driver module for each string and a socket
-// for the Pico. Two copper layers on an aluminium base: everything is surface mounted on one side, nothing goes through.
-// It places the parts and writes KiCad files; PCBCraft's engine (route.js) draws the tracks. Lengths in mm.
+// From a design to circuit boards, in one of two ways (board.build):
+//   tiles  a small LED board, the same for every cluster: one copper layer on aluminium, drawn here to the last track; and
+//          a controller board, two layers on ordinary FR-4: supply, drivers, the Pico, the thermometers
+//   one    everything on one board, two copper layers on aluminium, surface mounted on one side: nothing goes through
+// It places the parts and writes KiCad files; PCBCraft's engine (router.js) draws the tracks. Lengths in mm.
 //
-// The parts look down into the water, so the board is the plan's mirror image: what is on the plan's right is on its left.
-import { toEdge, inside } from './engine.js';
+// The LEDs look down into the water, so an LED board is the plan's mirror image: what is on the plan's right is on its left.
+import { TILE, sensors, toEdge, inside } from './engine.js';
+import { modelOf, models } from './models.js';
 
 export const MODULES = [300, 350, 500, 600, 700, 1000];       // mA: the makes of the driver module
 export const JACK = { most: 24, least: 10, amps: 5 };          // a supply up to 24 V comes in by a round plug, either way round
 export const FAB = [600, 500];                                // what makers of aluminium boards commonly take, mm
+const FUSES = [1, 2, 3, 4, 5, 7, 10], SPARE = 0.75;             // A; a fuse carries three quarters of its figure for good
+const CLAMPS = [24, 26, 28, 30, 33, 36, 40, 43, 45, 48, 51, 54, 58, 60];         // V: SMCJ diodes by the voltage they leave alone
 const HEAT_DRILL = 0.4, TAG = 'LedCraft design ';
 
 // ---- footprints, each drawn here from the figures in the part's data sheet. x to the right, y down, middle at 0, 0.
@@ -27,14 +32,26 @@ for (let i = 0; i < 16; i++) { const y = 2.54 * i, s = i % 2 ? 1.65 : -1.65; PIC
 // The converter's two rows of five, 11.7 apart; its pins count round
 const TSR = [];
 for (let i = 0; i < 5; i++) TSR.push(pad(1 + i, -5.85, 2.54 * i - 5.08, 2.1, 1.2), pad(10 - i, 5.85, 2.54 * i - 5.08, 2.1, 1.2));
+const SO16 = [];
+for (let i = 0; i < 8; i++) SO16.push(pad(1 + i, -2.475, 1.27 * i - 4.445, 1.95, 0.6), pad(16 - i, 2.475, 1.27 * i - 4.445, 1.95, 0.6));
+const LED = [pad(1, 1.4, 0, 0.5, 3.3), pad(2, -1.4, 0, 0.5, 3.3), pad(3, 0, 0, 1.3, 3.3, { solid: true })];
+// on one layer the heat pad's copper widens above and below the LED: `bare` is copper under the solder mask
+const WIDER = [-1, 1].flatMap(s => [pad(3, 0, 1.85 * s, 1.3, 0.7, { bare: true }), pad(3, 0, 2.75 * s, 7, 1.7, { bare: true })]);
 export const PRINTS = {
+  ledt: { name: 'LED_3535_wide_heat_pad', pads: [...LED, ...WIDER], body: [-1.75, -1.75, 1.75, 1.75], room: [-3.7, -3.75, 3.7, 3.75], high: 2 },
+  spot: { name: 'Wire_pad', pads: [pad(1, 0, 0, 5, 3.4)], body: [-2.5, -1.7, 2.5, 1.7], room: [-2.7, -1.9, 2.7, 1.9], high: 2 },
+  fuse: { name: 'Fuseholder_NANO2', pads: two(3.185, 4.24, 3.81), body: [-4.865, -2.515, 4.865, 2.515], room: [-5.6, -4, 5.6, 4], high: 3.8 },
+  can: { name: 'CP_8x10.5', pads: two(3.7, 4.4, 2.5), body: [-4.15, -4.15, 4.15, 4.15], room: [-7.6, -4.5, 7.6, 4.5], high: 10.5 },
+  ic: { name: 'SO-16_3.9x9.9', pads: SO16, body: [-1.95, -4.95, 1.95, 4.95], room: [-5.2, -5.3, 5.2, 5.3], high: 1.75 },
+  screw: { name: 'Screw_terminal_2_P5.08', pads: [pad(1, -2.54, 0, 2.6, 2.6, { thru: 1.3 }), pad(2, 2.54, 0, 2.6, 2.6, { thru: 1.3 })], body: [-5.08, -5.2, 5.08, 4.6], room: [-5.4, -7.6, 5.4, 4.6], high: 10 },
+  pin2: { name: 'Pin_header_2_P2.54', pads: [pad(1, -1.27, 0, 1.7, 1.7, { thru: 1 }), pad(2, 1.27, 0, 1.7, 1.7, { thru: 1 })], body: [-2.54, -1.27, 2.54, 1.27], room: [-3, -3.3, 3, 1.8], high: 8.5 },
   jack: { name: 'DC_jack_2.0_SMD', pads: [pad(1, 0.7, -5.8, 3.3, 4.4), pad(2, -6.45, 3.2, 3.9, 6.2), pad(3, 6.45, 3.2, 3.9, 6.2), pad('', 0, 7, 2, 2, { hole: true })], body: [-4.5, -4.5, 4.5, 10], room: [-9, -10.5, 9, 9.8], high: 11 },
   smc: { name: 'D_SMC', pads: two(3.4, 2.5, 3.3), body: [-3.55, -3.1, 3.55, 3.1], room: [-6.6, -3.4, 6.6, 3.4], high: 2.6 },
   tsr: { name: 'TSR_0.5_SM', pads: TSR, body: [-4.8, -7.65, 4.8, 7.65], room: [-8.4, -8, 8.4, 8], high: 9.3 },
   c12: { name: 'C_1206', pads: two(1.5, 1.2, 1.8), body: [-1.6, -0.8, 1.6, 0.8], room: [-3.6, -1.2, 3.6, 1.2], high: 1.8 },
-  led: { name: 'LED_3535', pads: [pad(1, 1.4, 0, 0.5, 3.3), pad(2, -1.4, 0, 0.5, 3.3), pad(3, 0, 0, 1.3, 3.3, { solid: true })], body: [-1.75, -1.75, 1.75, 1.75], room: [-2.3, -3.6, 2.3, 3.6], high: 2 },
+  led: { name: 'LED_3535', pads: LED, body: [-1.75, -1.75, 1.75, 1.75], room: [-2.3, -3.6, 2.3, 3.6], high: 2 },
   ldd: { name: 'LDD-HS', pads: LDD, body: [-15.9, -10.15, 15.9, 10.15], room: [-16.4, -13.6, 16.4, 16.4], high: 11.4 },
-  pico: { name: 'Pico_2_W_on_SMD_sockets', pads: PICO, body: [-10.5, -1.37, 10.5, 49.63], room: [-12, -2, 12, 39.4], high: 12.5 },
+  pico: { name: 'Pico_2_W_on_SMD_sockets', pads: PICO, body: [-10.5, -1.37, 10.5, 49.63], room: [-12, -2, 12, 39.4], high: 15 },
   r: { name: 'R_0805', pads: two(0.95, 1, 1.4), body: [-1, -0.63, 1, 0.63], room: [-1.8, -1.1, 1.8, 1.1], high: 0.6 },
   c: { name: 'C_0805', pads: two(0.95, 1, 1.4), body: [-1, -0.63, 1, 0.63], room: [-1.8, -1.1, 1.8, 1.1], high: 1.3 },
   d: { name: 'D_SMA', pads: two(2, 2.5, 1.8), body: [-2.3, -1.4, 2.3, 1.4], room: [-3.6, -1.8, 3.6, 1.8], high: 2.4 },
@@ -53,7 +70,14 @@ function hull(pts) {
 
 // ---- placing
 
-export const board = d => {
+// All the boards of a lamp: { id, title, pieces, line, parts, tracks, rows ... } each
+export function boards(d) {
+  const { notes, say, mA } = fits(d);
+  if (!d.tile) return [{ id: '', title: 'The lamp', pieces: 1, metal: true, ...whole(d, mA, notes, say) }];
+  for (let size = [100, 90], n = 0; ; n++) try { return [{ id: 'control', title: 'Controller', pieces: 1, metal: false, ...finish(d, mA, attempt(d, mA, { size }), notes, say) }, { id: 'leds', title: 'LED board', pieces: d.clusters.length, metal: true, ...ledBoard(d, mA) }]; }
+  catch (e) { if (!e.room) throw e; if (n > 30) throw Error(`The parts do not fit the controller board: ${e.message}. Fewer strings: a higher supply voltage, or fewer LEDs.`); size = size[1] < size[0] ? [size[0], size[1] + 10] : [size[0] + 10, size[1]]; }
+}
+const fits = d => {
   const notes = [], say = (level, text) => notes.push({ level, text });
   const mA = MODULES.reduce((a, m) => Math.abs(m - d.drive.mA) < Math.abs(a - d.drive.mA) ? m : a);
   if (mA !== d.drive.mA) say('look', `The driver module is made for ${MODULES.join(', ')} mA. The board gets the ${mA} mA one, the design has ${d.drive.mA} mA: choose ${mA} there.`);
@@ -61,15 +85,47 @@ export const board = d => {
   if (d.drive.supply > 56) say('bad', `The driver module takes 56 V at most, the supply gives ${d.drive.supply} V.`);
   if (d.channels.length > 8) say('bad', 'The controller has eight channels.');
   if (d.drive.supply < JACK.least) say('bad', `The driver module needs 9 V after the rectifier: ${JACK.least} V or more, the supply gives ${d.drive.supply} V.`);
-  let why = '';
-  for (let edge = 24; edge <= 160; edge = Math.ceil(edge * 1.2)) try { return finish(d, mA, attempt(d, mA, edge), notes, say); } catch (e) { if (!e.room) throw e; why = e.message; }
-  throw Error(`The parts do not fit: ${why}. Fewer LEDs, or more current through each.`);
+  return { notes, say, mA };
 };
+function whole(d, mA, notes, say) {
+  let why = '';
+  for (let edge = 24; edge <= 160; edge = Math.ceil(edge * 1.2)) try { return finish(d, mA, attempt(d, mA, { edge }), notes, say); } catch (e) { if (!e.room) throw e; why = e.message; }
+  throw Error(`The parts do not fit: ${why}. Fewer LEDs, or more current through each.`);
+}
 
-function attempt(d, mA, edge) {
+// The small LED board: rows of engine.js's tile(), a wire pad at each end of every chain, the thermometer in the strip
+// below, a screw in each corner
+function ledBoard(d, mA) {
+  const t = d.tile, w = 2 * t.half, h = 2 * t.tall, cx = 30 + t.half, cy = 30 + t.tall, line = [[30, 30], [30 + w, 30], [30 + w, 30 + h], [30, 30 + h]], parts = [], tracks = [], rows = [], texts = [];
+  const put = (kind, ref, value, x, y, a, nets, more) => { const p = { kind, ref, value, x: cx + x, y: cy + y, a, nets, ...more }; parts.push(p); return p; };
+  let n = 0, w1 = 0;
+  for (const c of t.chains) {
+    const e = d.set[c.channel], end = c.leds.length - 1, last = c.leds[end], row = [], net = i => i === 0 ? `${c.id}+` : i > end ? `${c.id}-` : `/${c.id}.${i}`, side = t.half - 3.9;
+    const from = put('spot', `W${++w1}`, `${c.id}+`, -side, c.leds[0].y, 0, { 1: net(0) }); row.push(from.ref);
+    c.leds.forEach((l, i) => {
+      row.push(put('ledt', `D${++n}`, e.name, l.x, l.y, l.way > 0 ? 0 : 180, { 2: net(i), 1: net(i + 1) }, { string: c.id, place: i + 1, colour: e.colour, mark: e.mark }).ref);
+      const next = c.leds[i + 1], out = l.way * 2;
+      if (!next) return;
+      if (next.y === l.y) tracks.push([l.x + out, l.y, next.x - out, l.y, 1.5, net(i + 1)]);
+      else { const x = l.x + l.way * (t.pitch / 2 + 0.6); tracks.push([l.x + out, l.y, x, l.y, 1.2, net(i + 1)], [x, l.y, x, next.y, 1.2, net(i + 1)], [x, next.y, next.x + out, next.y, 1.2, net(i + 1)]); }
+    });
+    const to = put('spot', `W${++w1}`, `${c.id}-`, last.way * side, last.y, 0, { 1: net(end + 1) }); row.push(to.ref);
+    tracks.push([-side, c.leds[0].y, c.leds[0].x - 2, c.leds[0].y, 1.5, net(0)], [last.x + last.way * 2, last.y, last.way * side, last.y, 1.5, net(end + 1)]);
+    rows.push(row);
+  }
+  const low = t.tall - 3.9;
+  put('r', 'TH1', 'NTC 10k B3950', 0, low, 0, { 1: 'T1', 2: 'T2' });
+  for (const s of [-1, 1]) { const p = put('spot', `W${++w1}`, 'T', s * 5.6, low, 0, { 1: s < 0 ? 'T1' : 'T2' }); tracks.push([s * 0.95, low, s * 5.6, low, 0.6, p.nets[1]]); }
+  let k = 0; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('hole', `H${++k}`, 'M3', sx * (t.half - 4), sy * (t.tall - 4), 0, {});
+  texts.push({ t: 'BACK OF THE TANK', size: 0.9, x: cx, y: cy - t.tall + 2.2 }, { t: `LedCraft rev A ${mA} mA`, size: 0.8, x: cx, y: cy - t.tall + 4.6 });
+  const move = q => [q[0] + cx, q[1] + cy, q[2] + cx, q[3] + cy, q[4], q[5]];
+  return { line, lo: [30, 30], hi: [30 + w, 30 + h], w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, parts, tracks: tracks.map(move), texts, rows, strings: t.chains.map(c => c.id), copper: 1, mA, notes: [], amps: 0, wide: { VIN: 2, LED: 1.5, logic: 0.4 } };
+}
+
+function attempt(d, mA, { edge, size }) {
   const spots = d.clusters.map(q => [-q[0] * 10, -q[1] * 10]);
   const reach = d.clusters.map((_, i) => Math.max(...d.leds.filter(l => l.cluster === i + 1).map(l => Math.hypot(l.x - d.clusters[i][0], l.y - d.clusters[i][1]) * 10), 0));
-  let line = hull(spots.flatMap(([x, y], i) => Array.from({ length: 60 }, (_, k) => [x + (edge + reach[i]) * Math.cos(k * Math.PI / 30), y + (edge + reach[i]) * Math.sin(k * Math.PI / 30)])));
+  let line = size ? [[0, 0], [size[0], 0], [size[0], size[1]], [0, size[1]]] : hull(spots.flatMap(([x, y], i) => Array.from({ length: 60 }, (_, k) => [x + (edge + reach[i]) * Math.cos(k * Math.PI / 30), y + (edge + reach[i]) * Math.sin(k * Math.PI / 30)])));
   const ox = 30 - Math.min(...line.map(p => p[0])), oy = 30 - Math.min(...line.map(p => p[1])), r2 = v => Math.round(v * 100) / 100;
   line = line.map(([x, y]) => [r2(x + ox), r2(y + oy)]);
   const lo = [0, 1].map(i => Math.min(...line.map(p => p[i]))), hi = [0, 1].map(i => Math.max(...line.map(p => p[i]))), parts = [], taken = [];
@@ -91,7 +147,7 @@ function attempt(d, mA, edge) {
   const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 
   // LEDs: turned so that the current runs on towards the string's next one
-  const chains = d.strings.map(s => d.leds.map((l, i) => ({ ...l, i, bx: ox - l.x * 10, by: oy - l.y * 10 })).filter(l => l.string === s.id).sort((a, b) => a.place - b.place));
+  const chains = size ? [] : d.strings.map(s => d.leds.map((l, i) => ({ ...l, i, bx: ox - l.x * 10, by: oy - l.y * 10 })).filter(l => l.string === s.id).sort((a, b) => a.place - b.place));
   chains.forEach((c, k) => c.forEach((l, i) => {
     const from = c[i - 1] || l, to = c[i + 1] || l, dx = to.bx - from.bx, dy = to.by - from.by, id = d.strings[k].id;
     const a = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 180 : 0) : (dy < 0 ? 90 : 270);
@@ -117,7 +173,7 @@ function attempt(d, mA, edge) {
   return best;
   };
   let best = atEdge('pico', 12.4, 40.1, 4, 0.3, () => 0);        // its aerial outside the metal
-  const nets = { 3: 'GND', 8: 'GND', 13: 'GND', 28: 'GND', 38: 'GND', 33: 'GND', 36: '+3V3', 39: 'VSYS', 31: 'NTC' }, gp = [4, 5, 6, 7, 9, 10, 11, 12];
+  const nets = { ...(size && sensors(d) > 1 ? { 14: 'SEL1', 15: 'SEL2', 16: 'SEL3' } : {}), 3: 'GND', 8: 'GND', 13: 'GND', 28: 'GND', 38: 'GND', 33: 'GND', 36: '+3V3', 39: 'VSYS', 31: 'NTC' }, gp = [4, 5, 6, 7, 9, 10, 11, 12];
   d.channels.forEach((_, i) => { nets[gp[i]] = `DIM${i + 1}`; });
   const pico = put('pico', 'A1', 'Raspberry Pi Pico 2 W', best.x, best.y, best.a, nets, { gap: 2 });
 
@@ -128,9 +184,22 @@ function attempt(d, mA, edge) {
     // off, so two supplies can never meet
     const volts = `${d.drive.supply < JACK.most ? `${d.drive.supply} to ` : ''}${JACK.most} V DC in`;
     best = atEdge('jack', 9.4, 9.9, 3, 0.02, (x, y) => 0.4 * far([x, y], padAt(pico, 39)));
-    jack = put('jack', 'J1', volts, best.x, best.y, best.a, { 1: 'IN1', 2: 'IN2', 3: 'IN3' }, { gap: 2, size: '5.5x2.1' });
+    jack = put('jack', 'J1', volts, best.x, best.y, best.a, { 1: 'IN0', 2: 'IN2', 3: 'IN3' }, { gap: 2, size: '5.5x2.1' });
     best = atEdge('jack', 9.4, 9.9, 3, 0.02, (x, y) => 0.8 * far([x, y], [jack.x, jack.y]));
-    put('jack', 'J2', volts, best.x, best.y, best.a, { 1: 'IN1', 2: 'IN3', 3: 'IN3' }, { gap: 2, size: '5.5x2.5' });
+    put('jack', 'J2', volts, best.x, best.y, best.a, { 1: 'IN0', 2: 'IN3', 3: 'IN3' }, { gap: 2, size: '5.5x2.5' });
+  }
+
+  // the controller board's terminals along its edges: one for each string, a pair of pins for each thermometer
+  const ends = [], pins = [], sums = size ? sensors(d) : 0;
+  const terminal = (ref, value, nets, title, cost) => { const q = atEdge('screw', 5.4, 4.6, 0.6, 0.02, cost); return put('screw', ref, value, q.x, q.y, q.a, nets, { gap: 0.6, title }); };
+  let wires = null, five = null;
+  if (size && !plug) {
+    wires = terminal('J1', `${d.drive.supply} V in`, { 1: 'IN1', 2: 'GND' }, `+${d.drive.supply}V GND`, () => 0);
+    five = terminal('J2', '5 V in', { 1: '+5V', 2: 'GND' }, '+5V  GND', (x, y) => 0.5 * far([x, y], padAt(pico, 39)));
+  }
+  if (size) {
+    d.strings.forEach((s, i) => ends.push(terminal(`J${11 + i}`, `string ${s.id}`, { 1: `${s.id}+`, 2: `${s.id}-` }, `+ ${s.id} -`, (x, y) => 0.05 * far([x, y], padAt(pico, 10)))));
+    for (let i = 0; i < sums; i++) { const q = atEdge('pin2', 3, 2.2, 0.6, 0.02, (x, y) => 0.8 * far([x, y], padAt(pico, 31))); pins.push(put('pin2', `J${51 + i}`, `thermometer ${i + 1}`, q.x, q.y, q.a, { 1: sums > 1 ? `T${i + 1}` : 'NTC', 2: 'GND' }, { gap: 0.6, title: `T${i + 1}` })); }
   }
 
   // four fixing holes as far out as they go; more between the parts afterwards
@@ -139,27 +208,36 @@ function attempt(d, mA, edge) {
   const openings = []; for (let y = lo[1]; y <= hi[1]; y += 3) for (let x = lo[0]; x <= hi[0]; x += 3) if (inside(line, x, y) && toEdge(line, x, y) >= 5.5) openings.push([x, y]);
   const open = () => openings.filter(q => free(box(PRINTS.hole.room, q[0], q[1], 0), 0.8));
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const q = open().filter(p => holes.every(h => far(h, p) > 30)).reduce((a, p) => !a || p[0] * sx + p[1] * sy > a[0] * sx + a[1] * sy ? p : a, null);
+    const q = open().filter(p => holes.every(h => far(h, p) > (size ? 20 : 30))).reduce((a, p) => !a || p[0] * sx + p[1] * sy > a[0] * sx + a[1] * sy ? p : a, null);
     if (q) drill(...q);
   }
 
   // a driver for each string, by the ends of its LEDs
   const big = Math.max(hi[0] - lo[0], hi[1] - lo[1]), step = big > 500 ? 6 : 4;
-  const small = { step: 2, gap: 1.2, edge: 2 }, D = n => `D${d.leds.length + n}`;
-  let wires = null, five = null;
+  const small = { step: 2, gap: 1.2, edge: 2 }, D = n => `D${(size ? 0 : d.leds.length) + n}`;
+  const amps = drawn(d, plug), rating = FUSES.find(a => a * SPARE >= amps && (!plug || a <= JACK.amps)) || (plug ? JACK.amps : FUSES.at(-1)), clamp = plug ? 24 : CLAMPS.find(v => v >= d.drive.supply * 1.05) || 60;
+  const guard = near => {                                         // against a short, spikes, and the ringing when a live plug goes in
+    find('smc', D(6), `SMCJ${clamp}A`, { 1: 'VIN', 2: 'GND' }, near, { ...small, gap: 2 });
+    find('can', 'C3', `100u ${clamp > 45 ? 63 : 50}V`, { 1: 'VIN', 2: 'GND' }, near, { ...small, gap: 1.5 });
+  };
   if (plug) {                                                     // rectifier: four diodes; then 5 V for the controller
     const near = (x, y) => far([x, y], [jack.x, jack.y]);
-    [['VIN', 'IN1'], ['VIN', 'IN2'], ['IN1', 'GND'], ['IN2', 'GND']].forEach(([k, a], i) => find('smc', D(i + 2), 'Schottky, 5 A or more, 40 V or more', { 1: k, 2: a }, near, { ...small, gap: 2 }));
+    const f1 = find('fuse', 'F1', `${rating} A slow`, { 1: 'IN0', 2: 'IN1' }, (x, y) => far([x, y], padAt(jack, 1)), { ...small, gap: 1.5 });
+    [['VIN', 'IN1'], ['VIN', 'IN2'], ['IN1', 'GND'], ['IN2', 'GND']].forEach(([k, a], i) => find('smc', D(i + 2), 'Schottky, 5 A or more, 40 V or more', { 1: k, 2: a }, (x, y) => near(x, y) + 0.5 * far([x, y], [f1.x, f1.y]), { ...small, gap: 2 }));
+    guard((x, y) => near(x, y) + 0.5 * far([x, y], [f1.x, f1.y]));
     wires = jack;
     five = find('tsr', 'U100', 'TSR 0.5-2450SM', { 1: 'VIN', 2: 'VIN', 3: 'GND', 4: '+5V', 5: '+5V', 7: 'GND', 8: 'GND', 9: 'GND' }, (x, y) => near(x, y) + far([x, y], padAt(pico, 39)), { ...small, gap: 2 });
     find('c12', 'C2', '10u 50V', { 1: 'VIN', 2: 'GND' }, (x, y) => far([x, y], padAt(five, 1)), small);
   } else {
-  wires = find('wire', 'J1', `${d.drive.supply} V in`, { 1: 'VIN', 2: 'GND' }, (x, y) => toEdge(line, x, y) * 3 + far([x, y], padAt(pico, 39)) * 0.2, { gap: 3, step, turns: [0, 90] });
-  five = find('wire', 'J2', '5 V in', { 1: '+5V', 2: 'GND' }, (x, y) => toEdge(line, x, y) * 3 + far([x, y], padAt(pico, 39)), { gap: 3, step, turns: [0, 90] });
+  if (!size) wires = find('wire', 'J1', `${d.drive.supply} V in`, { 1: 'IN1', 2: 'GND' }, (x, y) => toEdge(line, x, y) * 3 + far([x, y], padAt(pico, 39)) * 0.2, { gap: 3, step, turns: [0, 90] });
+  if (!size) five = find('wire', 'J2', '5 V in', { 1: '+5V', 2: 'GND' }, (x, y) => toEdge(line, x, y) * 3 + far([x, y], padAt(pico, 39)), { gap: 3, step, turns: [0, 90] });
+  const near = (x, y) => far([x, y], padAt(wires, 1));
+  find('fuse', 'F1', `${rating} A${rating < 10 ? ' slow' : ''}`, { 1: 'IN1', 2: 'VIN' }, near, { ...small, gap: 1.5 });
+  guard(near);
   }
-  chains.forEach((c, k) => {
-    const s = d.strings[k], ch = d.channels.indexOf(s.channel) + 1, first = [c[0].bx, c[0].by], last = [c.at(-1).bx, c.at(-1).by], n = { 1: 'GND', 2: 'GND', 23: 'VIN', 24: 'VIN', 21: `DIM${ch}`, 13: `${s.id}+`, 14: `${s.id}+`, 11: `${s.id}-`, 12: `${s.id}-` };
-    find('ldd', `U${k + 1}`, `LDD-${mA}HS`, n, (x, y, a) => { const p = turn(13.97, -12.2, a), q = turn(13.97, 12.2, a), v = turn(-13.97, -12.2, a); return far([x + p[0], y + p[1]], first) + far([x + q[0], y + q[1]], last) + 0.15 * far([x + v[0], y + v[1]], [wires.x, wires.y]); }, { step, gap: 6, edge: 2.5 });
+  d.strings.forEach((s, k) => {
+    const c = chains[k], ch = d.channels.indexOf(s.channel) + 1, first = c ? [c[0].bx, c[0].by] : padAt(ends[k], 1), last = c ? [c.at(-1).bx, c.at(-1).by] : padAt(ends[k], 2), n = { 1: 'GND', 2: 'GND', 23: 'VIN', 24: 'VIN', 21: `DIM${ch}`, 13: `${s.id}+`, 14: `${s.id}+`, 11: `${s.id}-`, 12: `${s.id}-` };
+    find('ldd', `U${k + 1}`, `LDD-${mA}HS`, n, (x, y, a) => { const p = turn(13.97, -12.2, a), q = turn(13.97, 12.2, a), v = turn(-13.97, -12.2, a); return far([x + p[0], y + p[1]], first) + far([x + q[0], y + q[1]], last) + 0.15 * far([x + v[0], y + v[1]], [wires.x, wires.y]); }, { step: size ? 2 : step, gap: size ? 1.5 : 6, edge: 2.5 });
   });
   // small parts by the controller
   const by = (n, extra = 0) => (x, y) => far([x, y], padAt(pico, n)) + extra;
@@ -167,9 +245,13 @@ function attempt(d, mA, edge) {
   d.channels.forEach((_, i) => find('r', `R${i + 1}`, '10k', { 1: `DIM${i + 1}`, 2: 'GND' }, by(gp[i]), small));
   find('r', `R${d.channels.length + 1}`, '10k 1%', { 1: '+3V3', 2: 'NTC' }, by(31), small);
   find('c', 'C1', '100n', { 1: 'NTC', 2: 'GND' }, by(31), small);
+  if (sums > 1) {                                                // one of the thermometers at a time to the Pico's input
+    const legs = [13, 14, 15, 12, 1, 5, 2, 4], ic = find('ic', 'U101', '74HC4051', { 3: 'NTC', 6: 'GND', 7: 'GND', 8: 'GND', 9: 'SEL3', 10: 'SEL2', 11: 'SEL1', 16: '+3V3', ...Object.fromEntries(pins.map((_, i) => [legs[i], `T${i + 1}`])) }, (x, y) => far([x, y], padAt(pico, 31)) + 0.6 * far([x, y], padAt(pico, 15)) + 0.4 * far([x, y], [pins[0].x, pins[0].y]), { ...small, gap: 1.5 });
+    find('c', 'C4', '100n', { 1: '+3V3', 2: 'GND' }, (x, y) => far([x, y], padAt(ic, 16)), small);
+  }
   // the thermometer among the LEDs of the cluster nearest to the middle
   const hot = spots.map(q => [q[0] + ox, q[1] + oy]).reduce((a, q) => far(q, mid) < far(a, mid) ? q : a);
-  find('r', 'TH1', 'NTC 10k B3950', { 1: 'NTC', 2: 'GND' }, (x, y) => far([x, y], hot), { step: 2, gap: 0.8 });
+  if (!size) find('r', 'TH1', 'NTC 10k B3950', { 1: 'NTC', 2: 'GND' }, (x, y) => far([x, y], hot), { step: 2, gap: 0.8 });
   for (let n = 0; n < 40; n++) {                                  // no place of the board further than 9 cm from a screw
     const q = open().reduce((a, p) => { const l = Math.min(...holes.map(h => far(h, p))); return !a || l > a.l ? { p, l } : a; }, null);
     if (!q || q.l < 90) break;
@@ -182,14 +264,19 @@ function attempt(d, mA, edge) {
     if (best) { texts.push({ t, size, x: best.x, y: best.y }); taken.push([...best.q, 1]); }
   };
   word(`${d.name}  LedCraft  rev A, untested`.replace(/[^ -~]/g, '?').slice(0, 60), 2.2, (x, y) => hi[1] - y + Math.abs(x - mid[0]) * 0.1);
-  word('BACK OF THE TANK', 1.8, (x, y) => y - lo[1] + Math.abs(x - mid[0]) * 0.1);
-  return { line, lo, hi, parts, texts, holes, chains, plug };
+  if (!size) word('BACK OF THE TANK', 1.8, (x, y) => y - lo[1] + Math.abs(x - mid[0]) * 0.1);
+  // what the schematic draws in a row: a driver and what hangs on it
+  const rows = d.strings.map((_, k) => [`U${k + 1}`, ...(size ? [ends[k].ref] : chains[k].map(l => `D${l.i + 1}`))]);
+  return { line, lo, hi, parts, texts, rows, tracks: [], strings: d.strings.map(s => s.id), copper: 2, plug, rating, clamp, sums };
 }
 
+const drawn = (d, plug) => d.watts.full / 0.9 / (d.drive.supply - (plug ? 1.2 : 0));
 function finish(d, mA, b, notes, say) {
-  const w = Math.round(b.hi[0] - b.lo[0]), h = Math.round(b.hi[1] - b.lo[1]), amps = d.watts.full / 0.9 / (d.drive.supply - (b.plug ? 1.2 : 0));
+  const w = Math.round(b.hi[0] - b.lo[0]), h = Math.round(b.hi[1] - b.lo[1]), amps = drawn(d, b.plug);
   if (b.plug && amps > JACK.amps) say('bad', `All LEDs full take ${amps.toFixed(1)} A at ${d.drive.supply} V, the round plug carries ${JACK.amps} A. A higher supply voltage, or 48 V with wires.`);
-  if (Math.max(w, h) > FAB[0] || Math.min(w, h) > FAB[1]) say('bad', `${w} × ${h} mm is more than makers of aluminium boards commonly take (about ${FAB.join(' × ')} mm). Bring the clusters nearer to each other: "From the edge" up, or fewer clusters.`);
+  else if (amps > b.rating * SPARE) say(amps > b.rating ? 'bad' : 'look', `All LEDs full take ${amps.toFixed(1)} A. The ${b.rating} A fuse is for ${(b.rating * SPARE).toFixed(1)} A day after day: it may blow at full power. A higher supply voltage takes less current.`);
+  if (d.tile && d.clusters.length > b.sums) say('look', `The controller reads ${b.sums} thermometers: leave out those of the LED boards furthest from the middle.`);
+  if (d.tile) ; else if (Math.max(w, h) > FAB[0] || Math.min(w, h) > FAB[1]) say('bad', `${w} × ${h} mm is more than makers of aluminium boards commonly take (about ${FAB.join(' × ')} mm). Bring the clusters nearer to each other: "From the edge" up, or fewer clusters.`);
   if (Math.max(...d.strings.map(s => s.volts)) > d.drive.supply - 3) say('bad', 'A string leaves the driver module less than the 3 V it needs.');
   return { ...b, w, h, mA, notes, amps, wide: { VIN: amps > 6 ? 5 : amps > 3 ? 3 : 2, LED: 1.2, logic: 0.3 } };
 }
@@ -211,7 +298,7 @@ export function designIn(text) { const m = text.match(new RegExp(`"${TAG}([\\w-]
 const NC = { ldd: 'NC', pico: null };
 const PICO_NAMES = { 1: 'GP0', 2: 'GP1', 4: 'GP2', 5: 'GP3', 6: 'GP4', 7: 'GP5', 9: 'GP6', 10: 'GP7', 11: 'GP8', 12: 'GP9', 14: 'GP10', 15: 'GP11', 16: 'GP12', 25: 'GP19', 26: 'GP20', 27: 'GP21', 29: 'GP22', 30: 'RUN', 31: 'GP26', 32: 'GP27', 34: 'GP28', 35: 'ADC_VREF', 36: '3V3', 37: '3V3_EN', 39: 'VSYS', 40: 'VBUS', 33: 'AGND' };
 const LDD_NAMES = { 1: '-Vin', 2: '-Vin', 23: '+Vin', 24: '+Vin', 21: 'DIM', 13: '+Vout', 14: '+Vout', 11: '-Vout', 12: '-Vout' };
-const nameOf = (kind, n) => kind === 'pico' ? PICO_NAMES[n] || 'GND' : kind === 'ldd' ? LDD_NAMES[n] || NC.ldd : { led: { 1: 'K', 2: 'A', 3: 'T' }, smc: { 1: 'K', 2: 'A' }, jack: { 1: 'PIN', 2: 'SLEEVE', 3: 'SWITCH' }, tsr: { 1: '+Vin', 2: '+Vin', 3: 'GND', 4: '+Vout', 5: '+Vout', 6: 'TRIM', 7: 'GND', 8: 'GND', 9: 'GND', 10: 'ON' }, d: { 1: 'K', 2: 'A' }, wire: { 1: '+', 2: '-' } }[kind]?.[n] || String(n);
+const nameOf = (kind, n) => kind === 'pico' ? PICO_NAMES[n] || 'GND' : kind === 'ldd' ? LDD_NAMES[n] || NC.ldd : { led: { 1: 'K', 2: 'A', 3: 'T' }, ledt: { 1: 'K', 2: 'A', 3: 'T' }, can: { 1: '+', 2: '-' }, screw: { 1: '+', 2: '-' }, ic: { 1: 'Y4', 2: 'Y6', 3: 'Z', 4: 'Y7', 5: 'Y5', 6: '/E', 7: 'VEE', 8: 'GND', 9: 'S2', 10: 'S1', 11: 'S0', 12: 'Y3', 13: 'Y0', 14: 'Y1', 15: 'Y2', 16: 'VCC' }, smc: { 1: 'K', 2: 'A' }, jack: { 1: 'PIN', 2: 'SLEEVE', 3: 'SWITCH' }, tsr: { 1: '+Vin', 2: '+Vin', 3: 'GND', 4: '+Vout', 5: '+Vout', 6: 'TRIM', 7: 'GND', 8: 'GND', 9: 'GND', 10: 'ON' }, d: { 1: 'K', 2: 'A' }, wire: { 1: '+', 2: '-' } }[kind]?.[n] || String(n);
 const netOf = (p, n) => p.nets[n] || `unconnected-(${p.ref}-${nameOf(p.kind, n)}-Pad${n})`;
 
 export function pcb(d, b, name, input) {
@@ -221,17 +308,22 @@ export function pcb(d, b, name, input) {
   const via = (x, y, size, drill, n) => o.push(`(via (at ${f(x)} ${f(y)}) (size ${size}) (drill ${drill}) (layers "F.Cu" "B.Cu") (locked yes) (net ${net(n)}) (uuid ${q(uuid(name + 'via' + o.length))}))`);
   for (const p of b.parts) {
     const k = PRINTS[p.kind], hole = p.kind === 'hole', s = [], id = uuid(name + p.ref), local = t => q(uuid(name + p.ref + t));
-    const attr = hole ? 'exclude_from_pos_files exclude_from_bom' : p.kind === 'wire' ? 'smd exclude_from_pos_files exclude_from_bom' : 'smd';
+    const attr = hole ? 'exclude_from_pos_files exclude_from_bom' : ['wire', 'spot'].includes(p.kind) ? 'smd exclude_from_pos_files exclude_from_bom' : ['screw', 'pin2'].includes(p.kind) ? 'through_hole' : 'smd', lit = p.kind === 'led' || p.kind === 'ledt';
     // words stand upright whichever way the part is turned
     const at = (dx, dy) => { const [x, y] = turn(dx, dy, (360 - p.a) % 360); return `(at ${f(x)} ${f(y)} 0)`; };
-    const r = box(k.body, 0, 0, p.a), under = r[3] + (p.kind === 'led' ? 2.4 : 1.3), shown = !['led', 'hole', 'wire'].includes(p.kind);
+    const r = box(k.body, 0, 0, p.a), under = r[3] + (p.kind === 'led' ? 2.4 : 1.3), shown = !['led', 'ledt', 'hole', 'wire', 'spot'].includes(p.kind);
     const prop = (key, v, layer, hide, where, size = 1) => s.push(`(property ${q(key)} ${q(v)} ${where} (layer ${q(layer)}) ${hide ? '(hide yes) ' : ''}(uuid ${local(key)}) (effects (font (size ${size} ${size}) (thickness ${f(size * 0.15)}))))`);
-    const ref = p.kind === 'ldd' ? at(0, -4) : p.kind === 'pico' ? at(...turn(0, 12, p.a)) : at(0, r[1] - 1.1);
+    const ref = p.kind === 'ldd' ? at(0, -4) : p.kind === 'screw' ? at(...turn(0, -1.2, p.a)) : p.kind === 'pin2' ? at(...turn(4.2, 0, p.a)) : p.kind === 'pico' ? at(...turn(0, 12, p.a)) : at(0, r[1] - 1.1);
     prop('Reference', p.ref, shown ? 'F.SilkS' : 'F.Fab', false, p.kind === 'ldd' || p.kind === 'pico' || shown ? ref : at(0, 0), p.kind === 'ldd' ? 2 : 0.9);
     prop('Value', p.value, 'F.Fab', false, at(0, p.kind === 'ldd' ? 4 : 1.2), p.kind === 'ldd' ? 1.5 : 0.6);
     const put = (t, x, y, size) => s.push(`(fp_text user ${q(t)} ${at(x, y)} (layer "F.SilkS") (uuid ${local('t' + t + x)}) (effects (font (size ${size} ${size}) (thickness ${f(size * 0.15)}))))`);
     if (p.kind === 'led') { put(`${p.string}.${p.place}`, 0, p.a % 180 ? r[3] + 1.2 : under + 0.5, 0.9); const [px, py] = turn(-2.7, -1.9, p.a); put('+', px, py, 1.1); }
-    if (p.kind === 'ldd') { const c = b.chains.find(q => q[0].string === p.nets[13].slice(0, -1)); put(c[0].string, 0, 0.5, 2.5); }
+    if (p.kind === 'ledt') { put('+', ...turn(-2.75, -1.1, p.a), 0.9); }
+    if (p.kind === 'spot') put(p.value, 0, p.y > b.hi[1] - 5 ? 2.6 : -2.4, 0.9);
+    if (p.title) put(p.title, ...turn(0, p.kind === 'pin2' ? -2.4 : -6.5, p.a), p.kind === 'pin2' ? 1 : 1.3);
+    if (p.kind === 'can') put('+', ...turn(-6.8, -2, p.a), 1.3);
+    if (p.kind === 'fuse') put(p.value.replace(' slow', '').replace(' ', ''), 0, r[3] + 1.1, 1);
+    if (p.kind === 'ldd') put(p.nets[13].slice(0, -1), 0, 0.5, 2.5);
     if (p.kind === 'pico') { put('PICO 2 W, USB THIS END', ...turn(0, 1.2, p.a), 0.9); }
     if (p.kind === 'jack') { put(`${d.drive.supply < JACK.most ? d.drive.supply + '-' : ''}${JACK.most}V DC EITHER WAY`, ...turn(0, -9.3, p.a), 1); put(p.size, 0, 0, 1.4); }
     if (p.kind === 'wire') { put(p.ref === 'J1' ? `+${d.drive.supply}V` : '+5V', ...turn(-4.5, -5.2, p.a), 1.3); put('GND', ...turn(4.5, -5.2, p.a), 1.3); }
@@ -240,13 +332,16 @@ export function pcb(d, b, name, input) {
     draw(p.kind === 'pico' ? [k.room[0], k.room[1], k.room[2], k.body[3] + 0.4] : k.room, 'F.CrtYd', 0.05, 'yard');
     const stroke = (x0, y0, x1, y1, i) => s.push(`(fp_line (start ${f(x0)} ${f(y0)}) (end ${f(x1)} ${f(y1)}) (stroke (width 0.15) (type solid)) (layer "F.SilkS") (uuid ${local('silk' + i)}))`);
     if (p.kind === 'ldd') { const [x0, y0, x1, y1] = k.body; stroke(x0, y0, x1, y0, 0); stroke(x1, y0, x1, y1, 1); stroke(x1, y1, x0, y1, 2); stroke(x0, y1, x0, y0, 3); }
-    if (p.kind === 'ldd' || p.kind === 'tsr') { const g = k.pads.find(q => q.n === '1'), cx = p.kind === 'ldd' ? g.x - 1.6 : g.x, cy = p.kind === 'ldd' ? g.y : g.y - 1.4; s.push(`(fp_circle (center ${f(cx)} ${f(cy)}) (end ${f(cx + 0.3)} ${f(cy)}) (stroke (width 0.2) (type solid)) (fill yes) (layer "F.SilkS") (uuid ${local('one')}))`); }
+    if (['ldd', 'tsr', 'ic'].includes(p.kind)) { const g = k.pads.find(q => q.n === '1'), cx = p.kind === 'ldd' ? g.x - 1.6 : g.x, cy = p.kind === 'ldd' ? g.y : g.y - (p.kind === 'ic' ? 0.75 : 1.4); s.push(`(fp_circle (center ${f(cx)} ${f(cy)}) (end ${f(cx + 0.3)} ${f(cy)}) (stroke (width 0.2) (type solid)) (fill yes) (layer "F.SilkS") (uuid ${local('one')}))`); }
     if (p.kind === 'pico') { stroke(-6, -1.4, 6, -1.4, 0); stroke(-6, -1.4, -6, 38, 1); stroke(6, -1.4, 6, 38, 2); }
+    if (p.kind === 'screw') { const [x0, y0, x1, y1] = k.body; stroke(x0, y0, x1, y0, 0); stroke(x1, y0, x1, y1 - 0.5, 1); stroke(x0, y1 - 0.5, x0, y0, 2); }
     if (p.kind === 'smc') stroke(-5.2, -2, -5.2, 2, 0);
     if (p.kind === 'd') stroke(-3.5, -1.3, -3.5, 1.3, 0);
     for (const g of k.pads) {
       if (g.hole) { s.push(`(pad "" np_thru_hole circle (at ${g.x} ${g.y}) (size ${g.w} ${g.h}) (drill ${g.w}) (layers "*.Cu" "*.Mask") (uuid ${local('hole' + g.x)}))`); continue; }
       const n = netOf(p, g.n);
+      if (g.thru) { s.push(`(pad ${q(g.n)} thru_hole ${g.n === '1' ? 'rect' : 'circle'} (at ${f(g.x)} ${f(g.y)} ${p.a}) (size ${g.w} ${g.h}) (drill ${g.thru}) (layers "*.Cu" "*.Mask") (net ${net(n)} ${q(n)}) (pinfunction ${q(nameOf(p.kind, g.n))}) (pintype "passive") (uuid ${local('pad' + g.n)}))`); continue; }
+      if (g.bare) { s.push(`(pad ${q(g.n)} smd rect (at ${f(g.x)} ${f(g.y)} ${p.a}) (size ${g.w} ${g.h}) (layers "F.Cu") (net ${net(n)} ${q(n)}) (pinfunction ${q(nameOf(p.kind, g.n))}) (pintype "passive") (uuid ${local('bare' + g.y)}))`); continue; }
       s.push(`(pad ${q(g.n)} smd ${p.kind === 'pico' ? 'rect' : 'roundrect'} (at ${f(g.x)} ${f(g.y)} ${p.a}) (size ${g.w} ${g.h}) (layers "F.Cu" "F.Mask" "F.Paste")${p.kind === 'pico' ? '' : ' (roundrect_rratio 0.1)'} (net ${net(n)} ${q(n)}) (pinfunction ${q(nameOf(p.kind, g.n))}) (pintype "passive")${g.solid || p.kind === 'ldd' && n === 'GND' ? ' (zone_connect 2)' : ''} (uuid ${local('pad' + g.n)}))`);
       // heat and return current straight down to the lower layer
       const go = (dx, dy, w, h, dr) => { const [ax, ay] = turn(g.x, g.y, p.a), [bx, by] = turn(g.x + dx, g.y + dy, p.a); seg(p.x + ax, p.y + ay, p.x + bx, p.y + by, w, n); if (h) via(p.x + bx, p.y + by, h, dr, n); };
@@ -257,28 +352,33 @@ export function pcb(d, b, name, input) {
         else if (p.kind === 'wire') for (const y of [-2.2, 0, 2.2]) go(4.1, y, 2, 1.2, 0.6);
         else if (p.kind === 'smc') for (const y of [-1, 1]) go(2.3, y, 1.6, 1.2, 0.6);
         else if (p.kind === 'tsr') go(Math.sign(g.x) * 1.9, 0, 0.8, 0.8, 0.4);
+        else if (p.kind === 'ic') go(-1.9, 0, 0.5, 0.8, 0.4);
+        else if (p.kind === 'can') go(3.1, 0, 1.5, 1.2, 0.6);
         else go(p.kind === 'c12' ? 1.6 : 1.5, 0, 0.8, 0.8, 0.4);
       }
     }
     s.push(`(path ${q('/' + uuid(name + 'sym' + p.ref))})`, '(sheetname "/")', `(sheetfile ${q(name + '.kicad_sch')})`);
+    const model = modelOf(p);
+    if (model) s.push(`(model ${q('${KIPRJMOD}/ledcraft.3dshapes/' + model + '.wrl')} (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))`);
     if (p.kind === 'hole') o.push(area(`screw ${p.ref}`, Array.from({ length: 16 }, (_, i) => [p.x + 3.5 * Math.cos(i * Math.PI / 8), p.y + 3.5 * Math.sin(i * Math.PI / 8)]), { bar: true }));
-    o.push(`(footprint ${q('ledcraft:' + k.name)} (locked yes) (layer "F.Cu") (uuid ${q(id)}) (at ${f(p.x)} ${f(p.y)} ${p.a}) ${s.join('\n  ')} (attr ${attr}))`);
+    o.push(`(footprint ${q('ledcraft:' + k.name)} (locked yes) (layer "F.Cu") (uuid ${q(id)}) (at ${f(p.x)} ${f(p.y)} ${p.a}) (attr ${attr}) ${s.join('\n  ')})`);
   }
   function area(id, pts, { n, layer, bar }) {
     return `(zone (net ${n ? net(n) : 0}) (net_name ${q(n || '')}) (layers ${bar ? '"F.Cu" "B.Cu"' : q(layer)}) (uuid ${q(uuid(name + id))}) (name ${q(id)}) (hatch edge 0.5) (connect_pads (clearance 0.4)) (min_thickness 0.3)${bar ? ' (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour not_allowed) (footprints allowed))' : ''} (fill ${bar ? '' : 'yes '}(thermal_gap 0.4) (thermal_bridge_width 0.6)${bar ? '' : ' (island_removal_mode 0)'}) (polygon (pts ${pts.map(p => `(xy ${f(p[0])} ${f(p[1])})`).join(' ')})))`;
   }
+  for (const [x0, y0, x1, y1, w, n] of b.tracks) seg(x0, y0, x1, y1, w, n);
   b.line.forEach((p, i) => { const e = b.line[(i + 1) % b.line.length]; o.push(`(gr_line (start ${f(p[0])} ${f(p[1])}) (end ${f(e[0])} ${f(e[1])}) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts") (uuid ${q(uuid(name + 'edge' + i))}))`); });
   for (const t of b.texts) o.push(text(t.t, t.x, t.y, t.size, 'F.SilkS'));
-  o.push(text('Two copper layers above an aluminium base. Vias join the two layers and end above the base. No parts or solder mask below.', b.lo[0] + 90, b.hi[1] + 14, 2, 'Cmts.User'));
+  o.push(text(b.copper === 1 ? 'ONE copper layer (F.Cu) on an aluminium base, 1.6 mm, white solder mask.' : b.metal ? 'Two copper layers above an aluminium base. Vias join the two layers and end above the base. No parts or solder mask below.' : 'Ordinary FR-4, two copper layers, 1.6 mm.', b.lo[0] + 60, b.hi[1] + 14, 1.5, 'Cmts.User'));
   const all = i => b.line.map(p => { const c = [(b.lo[0] + b.hi[0]) / 2, (b.lo[1] + b.hi[1]) / 2], l = Math.hypot(p[0] - c[0], p[1] - c[1]); return [p[0] - (p[0] - c[0]) / l * i, p[1] - (p[1] - c[1]) / l * i]; });
-  for (const layer of ['F.Cu', 'B.Cu']) o.push(area(`GND ${layer}`, all(1.5), { n: 'GND', layer }));
+  if (b.copper === 2) for (const layer of ['F.Cu', 'B.Cu']) o.push(area(`GND ${layer}`, all(1.5), { n: 'GND', layer }));
   const layers = [[0, 'F.Cu', 'signal'], [2, 'B.Cu', 'signal'], [9, 'F.Adhes', 'user', 'F.Adhesive'], [11, 'B.Adhes', 'user', 'B.Adhesive'], [13, 'F.Paste', 'user'], [15, 'B.Paste', 'user'], [5, 'F.SilkS', 'user', 'F.Silkscreen'], [7, 'B.SilkS', 'user', 'B.Silkscreen'], [1, 'F.Mask', 'user'], [3, 'B.Mask', 'user'], [17, 'Dwgs.User', 'user', 'User.Drawings'], [19, 'Cmts.User', 'user', 'User.Comments'], [25, 'Edge.Cuts', 'user'], [27, 'Margin', 'user'], [31, 'F.CrtYd', 'user', 'F.Courtyard'], [29, 'B.CrtYd', 'user', 'B.Courtyard'], [35, 'F.Fab', 'user'], [33, 'B.Fab', 'user']];
   return `(kicad_pcb (version 20241229) (generator "ledcraft") (generator_version "9.0")
 (general (thickness 1.6) (legacy_teardrops no))
 (paper "User" ${Math.ceil(b.hi[0] + 60)} ${Math.ceil(b.hi[1] + 60)})
 (title_block (title ${q(d.name)}) (rev "A") (company "LedCraft") (comment 1 "Made from a LedCraft design; not built or tested") (comment 9 ${q(TAG + b64(JSON.stringify(input)))}))
 (layers ${layers.map(l => `(${l[0]} ${q(l[1])} ${l[2]}${l[3] ? ' ' + q(l[3]) : ''})`).join(' ')})
-(setup (stackup (layer "F.SilkS" (type "Top Silk Screen")) (layer "F.Paste" (type "Top Solder Paste")) (layer "F.Mask" (type "Top Solder Mask") (color "White") (thickness 0.02)) (layer "F.Cu" (type "copper") (thickness 0.035)) (layer "dielectric 1" (type "core") (thickness 0.1) (material "Thermal prepreg") (epsilon_r 4.5) (loss_tangent 0.02)) (layer "B.Cu" (type "copper") (thickness 0.035)) (copper_finish "None") (dielectric_constraints no)) (pad_to_mask_clearance 0.05) (allow_soldermask_bridges_in_footprints no) (tenting front back))
+(setup (stackup (layer "F.SilkS" (type "Top Silk Screen")) (layer "F.Paste" (type "Top Solder Paste")) (layer "F.Mask" (type "Top Solder Mask") (color ${b.metal ? '"White"' : '"Green"'}) (thickness 0.02)) (layer "F.Cu" (type "copper") (thickness 0.035)) (layer "dielectric 1" (type "core") (thickness ${b.metal ? 0.1 : 1.51}) (material ${b.metal ? '"Thermal prepreg"' : '"FR4"'}) (epsilon_r 4.5) (loss_tangent 0.02)) (layer "B.Cu" (type "copper") (thickness 0.035)) (copper_finish "None") (dielectric_constraints no)) (pad_to_mask_clearance 0.05) (allow_soldermask_bridges_in_footprints no) (tenting front back))
 ${nets.map((n, i) => `(net ${i} ${q(n)})`).join('\n')}
 ${o.join('\n')}
 )
@@ -287,13 +387,13 @@ ${o.join('\n')}
 
 export function project(b, name) {
   const cls = (nm, priority, clearance, track, via, drill) => ({ name: nm, priority, clearance, track_width: track, via_diameter: via, via_drill: drill, bus_width: 12, wire_width: 6, line_style: 0, diff_pair_gap: 0.25, diff_pair_via_gap: 0.25, diff_pair_width: 0.2, microvia_diameter: 0.3, microvia_drill: 0.1, pcb_color: 'rgba(0, 0, 0, 0.000)', schematic_color: 'rgba(0, 0, 0, 0.000)' });
-  const strings = b.chains.map(c => c[0].string);
+  const strings = b.strings;
   return JSON.stringify({
     board: { design_settings: { rules: { min_clearance: 0.2, min_connection: 0, min_copper_edge_clearance: 0.8, min_hole_clearance: 0.25, min_hole_to_hole: 0.25, min_track_width: 0.2, min_via_annular_width: 0.15, min_via_diameter: 0.6, min_through_hole_diameter: 0.3, min_text_height: 0.8, min_text_thickness: 0.1, min_silk_clearance: 0, min_resolved_spokes: 1 }, rule_severities: { lib_footprint_issues: 'ignore', lib_footprint_mismatch: 'ignore', silk_overlap: 'ignore', silk_over_copper: 'ignore', silk_edge_clearance: 'ignore', text_height: 'ignore' }, defaults: {}, zones_allow_external_fillets: false } },
     erc: { rule_severities: { lib_symbol_issues: 'ignore', footprint_link_issues: 'ignore', endpoint_off_grid: 'ignore', single_global_label: 'ignore' } },
     meta: { filename: `${name}.kicad_pro`, version: 3 },
-    net_settings: { meta: { version: 4 }, classes: [cls('Default', 2147483647, 0.25, b.wide.logic, 0.8, 0.4), cls('Supply', 1, 0.4, b.wide.VIN, 1.2, 0.6), cls('LED', 2, 0.4, b.wide.LED, 1.2, 0.6), cls('Ground', 3, 0.25, 0.8, 0.8, 0.4)],
-      netclass_assignments: null, netclass_patterns: [{ netclass: 'Ground', pattern: 'GND' }, ...['VIN', 'IN1', 'IN2', 'IN3'].map(pattern => ({ netclass: 'Supply', pattern })), ...strings.flatMap(s => [`${s}+`, `${s}-`, `/${s}.*`]).map(pattern => ({ netclass: 'LED', pattern }))] },
+    net_settings: { meta: { version: 4 }, classes: [cls('Default', 2147483647, 0.25, b.wide.logic, 0.8, 0.4), cls('Supply', 1, 0.4, b.wide.VIN, 1.2, 0.6), cls('LED', 2, b.copper === 1 ? 0.25 : 0.4, b.wide.LED, 1.2, 0.6), cls('Ground', 3, 0.25, 0.8, 0.8, 0.4)],
+      netclass_assignments: null, netclass_patterns: [{ netclass: 'Ground', pattern: 'GND' }, ...['VIN', 'IN0', 'IN1', 'IN2', 'IN3'].map(pattern => ({ netclass: 'Supply', pattern })), ...strings.flatMap(s => [`${s}+`, `${s}-`, `/${s}.*`]).map(pattern => ({ netclass: 'LED', pattern }))] },
     sheets: [[uuid(name + 'sheet'), 'Root']], text_variables: {},
   }, null, 2) + '\n';
 }
@@ -303,37 +403,39 @@ export function schematic(d, b, name, symbols) {
   const G = 2.54, root = uuid(name + 'sheet'), out = [], libs = new Map(), eff = (more = '') => `(effects (font (size 1.27 1.27))${more})`;
   const lib = (kind, value) => {
     const id = PRINTS[kind].name; if (libs.has(id)) return libs.get(id);
-    const nums = PRINTS[kind].pads.filter(p => p.n).map(p => +p.n).sort((a, b) => a - b); let l = [], r = [], down = [];
-    if (kind === 'led') { l = [2]; r = [1]; down = [3]; }
+    const nums = [...new Set(PRINTS[kind].pads.filter(p => p.n).map(p => +p.n))].sort((a, b) => a - b), lit = kind === 'led' || kind === 'ledt'; let l = [], r = [], down = [];
+    if (lit) { l = [2]; r = [1]; down = [3]; }
     else if (kind === 'ldd') { r = [13, 14, 11, 12]; l = [24, 23, 1, 2, 21, ...nums.filter(n => !LDD_NAMES[n])]; }
     else if (kind === 'pico') { l = nums.filter(n => n < 21); r = nums.filter(n => n > 20).reverse(); }
     else if (kind === 'jack') { r = [1, 2, 3]; }
     else if (kind === 'tsr') { l = [1, 2, 3, 7, 8, 9]; r = [4, 5, 6, 10]; }
+    else if (kind === 'ic') { l = [13, 14, 15, 12, 1, 5, 2, 4]; r = [3, 11, 10, 9, 6, 16, 8, 7]; }
+    else if (kind === 'spot') { r = [1]; }
     else if (kind !== 'hole') { l = [1]; r = [2]; }
-    const rows = Math.max(l.length, r.length, 1), w = kind === 'led' || rows === 1 ? G : 4 * G, top = (rows - 1) * G / 2, y0 = Math.round(top / G) * G, pins = {};
+    const rows = Math.max(l.length, r.length, 1), w = lit || rows === 1 ? G : 4 * G, top = (rows - 1) * G / 2, y0 = Math.round(top / G) * G, pins = {};
     l.forEach((n, i) => { pins[n] = [-w - G, y0 - i * G, 0]; }); r.forEach((n, i) => { pins[n] = [w + G, y0 - i * G, 180]; }); down.forEach(n => { pins[n] = [0, -2 * G, 90]; });
-    const bottom = y0 - (rows - 1) * G - G / 2, s = `(symbol ${q('ledcraft:' + id)} (pin_names (offset 0.5)${rows === 1 ? ' (hide yes)' : ''}) (exclude_from_sim no) (in_bom ${kind === 'hole' || kind === 'wire' ? 'no' : 'yes'}) (on_board yes) (property "Reference" "U" (at 0 ${f(y0 + 2.5 * G)} 0) ${eff()}) (property "Value" ${q(value)} (at 0 ${f(y0 + 1.5 * G)} 0) ${eff()}) (property "Footprint" "" (at 0 0 0) ${eff(' (hide yes)')}) (property "Datasheet" "" (at 0 0 0) ${eff(' (hide yes)')}) (property "Description" "" (at 0 0 0) ${eff(' (hide yes)')})
- (symbol ${q(id + '_0_1')} (rectangle (start ${f(-w)} ${f(y0 + G / 2)}) (end ${f(w)} ${f(bottom)}) (stroke (width 0.254) (type default)) (fill (type background)))${['led', 'd', 'smc'].includes(kind) ? ` (polyline (pts ${kind === 'led' ? '(xy -1 1) (xy -1 -1) (xy 1 0) (xy -1 1) (xy 1 0) (xy 1 1) (xy 1 -1)' : '(xy 1 1) (xy 1 -1) (xy -1 0) (xy 1 1) (xy -1 0) (xy -1 1) (xy -1 -1)'}) (stroke (width 0.2) (type default)) (fill (type none)))` : ''})
+    const bottom = y0 - (rows - 1) * G - G / 2, s = `(symbol ${q('ledcraft:' + id)} (pin_names (offset 0.5)${rows === 1 ? ' (hide yes)' : ''}) (exclude_from_sim no) (in_bom ${['hole', 'wire', 'spot'].includes(kind) ? 'no' : 'yes'}) (on_board yes) (property "Reference" "U" (at 0 ${f(y0 + 2.5 * G)} 0) ${eff()}) (property "Value" ${q(value)} (at 0 ${f(y0 + 1.5 * G)} 0) ${eff()}) (property "Footprint" "" (at 0 0 0) ${eff(' (hide yes)')}) (property "Datasheet" "" (at 0 0 0) ${eff(' (hide yes)')}) (property "Description" "" (at 0 0 0) ${eff(' (hide yes)')})
+ (symbol ${q(id + '_0_1')} (rectangle (start ${f(-w)} ${f(y0 + G / 2)}) (end ${f(w)} ${f(bottom)}) (stroke (width 0.254) (type default)) (fill (type background)))${['led', 'ledt', 'd', 'smc'].includes(kind) ? ` (polyline (pts ${lit ? '(xy -1 1) (xy -1 -1) (xy 1 0) (xy -1 1) (xy 1 0) (xy 1 1) (xy 1 -1)' : '(xy 1 1) (xy 1 -1) (xy -1 0) (xy 1 1) (xy -1 0) (xy -1 1) (xy -1 -1)'}) (stroke (width 0.2) (type default)) (fill (type none)))` : ''})
  (symbol ${q(id + '_1_1')} ${Object.entries(pins).map(([n, [x, y, a]]) => `(pin passive line (at ${f(x)} ${f(y)} ${a}) (length ${a === 90 ? f(2 * G + bottom) : G}) (name ${q(nameOf(kind, n))} ${eff()}) (number ${q(n)} ${eff()}))`).join(' ')}) (embedded_fonts no))`;
     const v = { s, pins, y0 }; libs.set(id, v); return v;
   };
   const put = (p, x, y) => {
-    const l = lib(p.kind, p.value), no = p.kind === 'hole' || p.kind === 'wire', up = p.kind === 'led' ? 1.2 : 1.5;
+    const l = lib(p.kind, p.value), no = ['hole', 'wire', 'spot'].includes(p.kind), lit = p.kind === 'led' || p.kind === 'ledt', up = lit ? 1.2 : 1.5;
     const prop = (k, v, dy, hide) => `(property ${q(k)} ${q(v)} (at ${f(x)} ${f(y - l.y0 - dy * G)} 0) ${eff(hide ? ' (hide yes)' : '')})`;
-    out.push(`(symbol (lib_id ${q('ledcraft:' + PRINTS[p.kind].name)}) (at ${f(x)} ${f(y)} 0) (unit 1) (exclude_from_sim no) (in_bom ${no ? 'no' : 'yes'}) (on_board yes) (dnp no) (uuid ${q(uuid(name + 'sym' + p.ref))}) ${prop('Reference', p.ref, up)} ${prop('Value', p.value, up + 0.8, p.kind === 'led')} ${prop('Footprint', 'ledcraft:' + PRINTS[p.kind].name, 0, true)} ${prop('Datasheet', '', 0, true)} ${prop('Description', '', 0, true)} ${Object.keys(l.pins).map(n => `(pin ${q(n)} (uuid ${q(uuid(name + p.ref + 'pin' + n))}))`).join(' ')} (instances (project ${q(name)} (path ${q('/' + root)} (reference ${q(p.ref)}) (unit 1)))))`);
+    out.push(`(symbol (lib_id ${q('ledcraft:' + PRINTS[p.kind].name)}) (at ${f(x)} ${f(y)} 0) (unit 1) (exclude_from_sim no) (in_bom ${no ? 'no' : 'yes'}) (on_board yes) (dnp no) (uuid ${q(uuid(name + 'sym' + p.ref))}) ${prop('Reference', p.ref, up)} ${prop('Value', p.value, up + 0.8, lit)} ${prop('Footprint', 'ledcraft:' + PRINTS[p.kind].name, 0, true)} ${prop('Datasheet', '', 0, true)} ${prop('Description', '', 0, true)} ${Object.keys(l.pins).map(n => `(pin ${q(n)} (uuid ${q(uuid(name + p.ref + 'pin' + n))}))`).join(' ')} (instances (project ${q(name)} (path ${q('/' + root)} (reference ${q(p.ref)}) (unit 1)))))`);
     for (const [n, [px, py, a]] of Object.entries(l.pins)) {
       const nx = x + px, ny = y - py, t = p.nets[n];
       if (!t) out.push(`(no_connect (at ${f(nx)} ${f(ny)}) (uuid ${q(uuid(name + p.ref + 'nc' + n))}))`);
-      else if (t[0] === '/') { if (p.kind === 'led' && n === '1') { const next = nx + 2 * G; out.push(`(wire (pts (xy ${f(nx)} ${f(ny)}) (xy ${f(next)} ${f(ny)})) (stroke (width 0) (type default)) (uuid ${q(uuid(name + p.ref + 'w'))}))`, `(label ${q(t.slice(1))} (at ${f(nx)} ${f(ny)} 0) (effects (font (size 1 1)) (justify left bottom)) (uuid ${q(uuid(name + p.ref + 'l'))}))`); } }
+      else if (t[0] === '/') { if (lit && n === '1') { const next = nx + 2 * G; out.push(`(wire (pts (xy ${f(nx)} ${f(ny)}) (xy ${f(next)} ${f(ny)})) (stroke (width 0) (type default)) (uuid ${q(uuid(name + p.ref + 'w'))}))`, `(label ${q(t.slice(1))} (at ${f(nx)} ${f(ny)} 0) (effects (font (size 1 1)) (justify left bottom)) (uuid ${q(uuid(name + p.ref + 'l'))}))`); } }
       else { const g = a === 0 ? 180 : a === 180 ? 0 : 270; out.push(`(global_label ${q(t)} (shape passive) (at ${f(nx)} ${f(ny)} ${g}) (fields_autoplaced yes) (effects (font (size 1 1)) (justify ${g === 180 || g === 270 ? 'right' : 'left'})) (uuid ${q(uuid(name + p.ref + 'g' + n))}))`); }
     }
   };
-  const col = 30 * G, rowH = 18 * G, U = b.parts.filter(p => p.kind === 'ldd'); let y = 14 * G;
-  put(b.parts.find(p => p.kind === 'pico'), col - 4 * G, 20 * G);
-  b.parts.filter(p => !['ldd', 'led', 'pico'].includes(p.kind)).forEach((p, i) => put(p, (i % 2 ? 40 : 18) * G, (44 + 8 * Math.floor(i / 2)) * G));
-  U.forEach(u => { put(u, 70 * G, y); const id = u.nets[13].slice(0, -1); b.parts.filter(p => p.string === id).sort((a, c) => a.place - c.place).forEach((l, i) => put(l, (92 + 6 * i) * G, y)); y += rowH; });
+  const col = 30 * G, rowH = 18 * G, by = new Map(b.parts.map(p => [p.ref, p])), inRow = new Set(b.rows.flat()), pico = b.parts.find(p => p.kind === 'pico'), rest = b.parts.filter(p => p !== pico && !inRow.has(p.ref)), first = pico ? 44 : 14; let y = 14 * G;
+  if (pico) put(pico, col - 4 * G, 20 * G);
+  rest.forEach((p, i) => put(p, (i % 2 ? 40 : 18) * G, (first + (p.kind === 'ic' ? 4 : 0) + 8 * Math.floor(i / 2)) * G));
+  for (const row of b.rows) { row.forEach((ref, i) => put(by.get(ref), (i ? 86 + 6 * i : 70) * G, y)); y += rowH; }
   if (symbols) return [...libs.values()].map(l => l.s);
-  const w = (92 + 6 * (Math.max(...b.chains.map(c => c.length)) + 2)) * G, h = Math.max(y + 10 * G, (60 + 4 * (b.parts.filter(p => !['ldd', 'led', 'pico'].includes(p.kind)).length + 2)) * G);
+  const w = (92 + 6 * (Math.max(...b.rows.map(c => c.length)) + 2)) * G, h = Math.max(y + 10 * G, (first + 16 + 4 * (rest.length + 2)) * G);
   return `(kicad_sch (version 20250114) (generator "ledcraft") (generator_version "9.0") (uuid ${q(root)}) (paper "User" ${Math.ceil(w)} ${Math.ceil(h)}) (title_block (title ${q(d.name)}) (rev "A") (company "LedCraft"))
 (lib_symbols ${[...libs.values()].map(l => l.s).join('\n')})
 ${out.join('\n')}
@@ -349,12 +451,14 @@ export function libraries(d, b, name) {
     out[`ledcraft.pretty/${k.name}.kicad_mod`] = `(footprint ${q(k.name)} (version 20241229) (generator "ledcraft") (layer "F.Cu")
  (property "Reference" "REF**" (at 0 ${f(k.room[1] - 1)} 0) (layer "F.SilkS") (uuid ${id('ref')}) (effects (font (size 1 1) (thickness 0.15))))
  (property "Value" ${q(k.name)} (at 0 ${f(k.room[3] + 1)} 0) (layer "F.Fab") (uuid ${id('val')}) (effects (font (size 1 1) (thickness 0.15))))
- (attr ${kind === 'hole' ? 'exclude_from_pos_files exclude_from_bom' : 'smd'})
+ (attr ${kind === 'hole' ? 'exclude_from_pos_files exclude_from_bom' : ['screw', 'pin2'].includes(kind) ? 'through_hole' : 'smd'})
  ${kind === 'hole' ? '' : rect(k.body, 'F.Fab', 0.1)} ${rect(k.room, 'F.CrtYd', 0.05)}
- ${k.pads.map((g, i) => g.hole ? `(pad "" np_thru_hole circle (at ${g.x} ${g.y}) (size ${g.w} ${g.h}) (drill ${g.w}) (layers "*.Cu" "*.Mask") (uuid ${id(i)}))` : `(pad ${q(g.n)} smd rect (at ${f(g.x)} ${f(g.y)}) (size ${g.w} ${g.h}) (layers "F.Cu" "F.Mask" "F.Paste")${g.solid ? ' (zone_connect 2)' : ''} (uuid ${id(i)}))`).join('\n ')}
+ ${k.pads.map((g, i) => g.hole ? `(pad "" np_thru_hole circle (at ${g.x} ${g.y}) (size ${g.w} ${g.h}) (drill ${g.w}) (layers "*.Cu" "*.Mask") (uuid ${id(i)}))` : g.thru ? `(pad ${q(g.n)} thru_hole ${g.n === '1' ? 'rect' : 'circle'} (at ${f(g.x)} ${f(g.y)}) (size ${g.w} ${g.h}) (drill ${g.thru}) (layers "*.Cu" "*.Mask") (uuid ${id(i)}))` : `(pad ${q(g.n)} smd rect (at ${f(g.x)} ${f(g.y)}) (size ${g.w} ${g.h}) (layers "F.Cu"${g.bare ? '' : ' "F.Mask" "F.Paste"'})${g.solid ? ' (zone_connect 2)' : ''} (uuid ${id(i)}))`).join('\n ')}
+ ${modelOf({ kind, mark: 'any' }) ? `(model ${q('${KIPRJMOD}/ledcraft.3dshapes/' + modelOf({ kind, mark: 'any' }) + '.wrl')} (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))` : ''}
 )
 `;
   }
+  for (const [file, text] of Object.entries(models(b.parts))) out['ledcraft.3dshapes/' + file] = text;
   out['ledcraft.kicad_sym'] = `(kicad_symbol_lib (version 20241209) (generator "ledcraft") (generator_version "9.0")\n${schematic(d, b, name, true).map(s => s.replaceAll('"ledcraft:', '"')).join('\n')})\n`;
   out['fp-lib-table'] = '(fp_lib_table (version 7) (lib (name "ledcraft")(type "KiCad")(uri "${KIPRJMOD}/ledcraft.pretty")(options "")(descr "This lamp\'s footprints")))\n';
   out['sym-lib-table'] = '(sym_lib_table (version 7) (lib (name "ledcraft")(type "KiCad")(uri "${KIPRJMOD}/ledcraft.kicad_sym")(options "")(descr "This lamp\'s symbols")))\n';
@@ -364,12 +468,12 @@ export function libraries(d, b, name) {
 export function bom(d, b) {
   const rows = new Map();
   for (const p of b.parts) {
-    if (p.kind === 'hole' || p.kind === 'wire') continue;
-    const what = p.kind === 'led' ? `${p.value}, 3535 size with a heat pad, ${b.mA} mA or more` : p.kind === 'ldd' ? `Mean Well ${p.value} LED driver module` : p.kind === 'jack' ? `DC jack for a ${p.size.replace('x', ' x ')} mm plug, surface mounted, 24 V 5 A: ${p.ref === 'J1' ? 'PJ-036AH-SMT-TR' : 'PJ-036BH-SMT-TR'}` : p.kind === 'tsr' ? `Traco Power ${p.value}, 5 V 0.5 A converter` : p.value, key = PRINTS[p.kind].name + what;
+    if (['hole', 'wire', 'spot'].includes(p.kind)) continue;
+    const what = p.kind === 'fuse' ? `Fuse holder for a NANO2 size fuse (Littelfuse 154 series) with a fuse of ${p.value}, rated above the supply's voltage` : p.kind === 'smc' && p.value.startsWith('SMCJ') ? `${p.value}, transient voltage suppressor, one direction` : p.kind === 'can' ? `${p.value} electrolytic capacitor, 105 °C, 8 x 10.5 mm` : p.kind === 'screw' ? 'Screw terminal, 2 poles, 5.08 mm, 10 A or more' : p.kind === 'pin2' ? 'Pin header, 2 pins, 2.54 mm' : p.kind === 'ic' ? '74HC4051 analog switch, SO-16' : p.kind === 'led' || p.kind === 'ledt' ? `${p.value}, 3535 size with a heat pad, ${b.mA} mA or more` : p.kind === 'ldd' ? `Mean Well ${p.value} LED driver module` : p.kind === 'jack' ? `DC jack for a ${p.size.replace('x', ' x ')} mm plug, surface mounted, 24 V 5 A: ${p.ref === 'J1' ? 'PJ-036AH-SMT-TR' : 'PJ-036BH-SMT-TR'}` : p.kind === 'tsr' ? `Traco Power ${p.value}, 5 V 0.5 A converter` : p.value, key = PRINTS[p.kind].name + what;
     if (!rows.has(key)) rows.set(key, { what, print: PRINTS[p.kind].name, refs: [] });
     rows.get(key).refs.push(p.ref);
   }
   const all = [...rows.values()].map(r => [r.refs.length, r.what, r.print, r.refs.join(' ')]);
-  all.push([2, 'Socket strip, 16 contacts, 2.54 mm, surface mounted, first contact on the left', '(under the Pico)', 'A1']);
+  if (b.parts.some(p => p.kind === 'pico')) all.push([2, 'Socket strip, 16 contacts, 2.54 mm, surface mounted, first contact on the left', '(under the Pico)', 'A1']);
   return ['quantity,part,footprint,designators', ...all.map(r => r.map(v => /[",]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(','))].join('\n') + '\n';
 }

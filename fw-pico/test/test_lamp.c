@@ -59,6 +59,13 @@ int main(void) {
     NEAR("warm, half way", lamp_heat(&c, 675), 6000, 1);
     NEAR("hot", lamp_heat(&c, 900), 2000, 0);
     NEAR("sensor broken", lamp_heat(&c, LAMP_NO_SENSOR), 2000, 0);
+    int three[] = { 312, 455, 298 }, gap[] = { 312, LAMP_NO_SENSOR, 298 }, cold[] = { -50 };
+    NEAR("the hottest of three", lamp_hottest(three, 3), 455, 0);
+    NEAR("one of three missing", lamp_hottest(gap, 3), LAMP_NO_SENSOR, 0);
+    NEAR("one alone, below zero", lamp_hottest(cold, 1), -50, 0);
+    c.sensors = 9; NEAR("nine thermometers", lamp_check(&c) != NULL, 1, 0);
+    c.sensors = 0; NEAR("no thermometer", lamp_check(&c) != NULL, 1, 0);
+    c.sensors = 1;
     lamp_levels(&c, 0, 250, l);
     NEAR("no clock: dark by default", l[0], 0, 0);
     c.no_clock = 5000; c.ramp_start = 0;

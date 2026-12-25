@@ -3,13 +3,14 @@
 > Not built yet. The pin numbers are the firmware's; the driver figures are from the makers' data sheets.
 
 ```
-closed mains supply, 48 V DC ──► one LED driver per string ──► LEDs in series, on an aluminium board or stars
+closed mains supply, 48 V DC ──► one LED driver per string ──► LEDs in series, on small aluminium boards or stars
                              └─► 5 V converter ──► Pico 2 W (VSYS)
 Pico GP2 … GP9 ──► dimming inputs, channels 1 … 8        GP26 ◄── temperature of the LED board
 all grounds joined at one point
 ```
 
-Or let the design page make a board that has all of this on it: [hw/README.md](../hw/README.md).
+Or let the design page make the boards: small LED boards, a controller board with all the rest on it, and a `wiring.md` that says
+which pad goes where: [hw/README.md](../hw/README.md).
 
 ## Supply
 
@@ -37,9 +38,13 @@ The driver takes at least 3 V from the supply: the engine lets a string have 85 
 
 ## Heat
 
-About half of the power becomes heat in the LED board. The design page gives the watts: take a heatsink that keeps the board
-under 60 °C with it. A 10 kΩ NTC (B 3950) on the board, from GP26 to ground, and 10 kΩ from GP26 to 3.3 V. The firmware dims from
-60 °C, down to 20 % at 75 °C, and goes to 20 % if the sensor is missing: **without the sensor the lamp stays at 20 %.**
+About half of the power becomes heat in the LEDs. The design page works out the heatsink: tell it how warm the air round the lamp gets and
+how warm the LED boards may be. A level aluminium sheet of 3 mm, painted dark, with air on both sides, does for most small lamps and
+carries the LED boards too: M3 screws and a thin layer of heat paste under each. The figures: [basis.md](basis.md#heat).
+
+**A thermometer on every LED board**, because one badly seated board gets hot alone: a 10 kΩ NTC (B 3950) to ground, 10 kΩ to 3.3 V, read
+at GP26. With more than one, a 74HC4051 chooses which: GP10 to GP12 steer it, `++temps N` says how many there are. The firmware goes by the
+hottest: it dims from 60 °C, down to 20 % at 75 °C, and goes to 20 % if any is missing: **without its thermometers the lamp stays at 20 %.**
 
 ## Above salt water
 
@@ -54,6 +59,6 @@ under 60 °C with it. A 10 kΩ NTC (B 3950) on the board, from GP26 to ground, a
 1. The controller alone: `++ver`, then the lines of `lamp.txt`, then `++lamp`.
 2. One driver and one string, a current meter in the string: `++set 5 for 60`, then 50 and 100. The current is what the driver's
    resistor or model says.
-3. All strings at 30 % for an hour, watching `temp_c` in `++lamp`.
+3. All strings at 30 % for an hour, watching `temp_c` in `++lamp`. In `temps_c`, a board much hotter than the others is badly screwed down.
 4. Restart the controller with the supply on: the lamp stays dark until the firmware runs.
 5. Only then above the tank, with the slow start on: `++ramp`.

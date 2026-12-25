@@ -2,7 +2,7 @@
 // The lamp's engine: from a tank and what lives in it to LEDs, their places, strings, light in the water and the
 // firmware's settings. No drawing and no files here: the design page and tools/ledcraft.mjs both run this.
 // Lengths in cm, x to the right and y towards the viewer's back; depth is measured down from the water's surface.
-import { DRIVERS, EMITTERS, PRESETS, WATER } from './data.js';
+import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER } from './data.js';
 
 export const NM = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
 const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take, 4 V at least left for driver and rectifier
@@ -91,12 +91,15 @@ const look = (t, d) => { const i = d | 0; return i + 1 >= t.length ? 0 : t[i] + 
 
 // ---- the design file
 
+export const BUILDS = ['tiles', 'one'];
 export const DEFAULTS = {
   name: 'my-lamp', preset: 'reef-lps',
   tank: { shape: 'rect', width: 100, depth_front_back: 50, back: null, water: 50, outline: null },      // back: a trapezoid's width there; outline: own corners
   target: { depth: 25, par: null, mix: null, tint: null, hours: null },                      // null: the preset's
   lamp: { height: 20, margin: 6, beam: null, clusters: null, pitch: 14, emitter_pitch: 0.9, cover: 0.92, optics: 0.88 },
-  drive: { mA: 500, supply: 48, driver: 'analog', reserve: 1.25 },
+  drive: { mA: 500, supply: 48, driver: 'pwm', reserve: 1.25 },
+  board: { build: 'tiles' },                 // tiles: one small LED board a cluster, all alike, and a controller board; one: all on one board
+  cooling: { ambient: 28, limit: 55, sink: null },                                           // °C round the lamp, °C the LED boards may have at midday, the heatsink's K/W
   day: { noon: '15:00' },
   counts: null, positions: null, emitters: {},
 };
@@ -119,6 +122,9 @@ export function complete(d) {
   range('lamp.height', o.lamp.height, 2, 200); range('lamp.margin', o.lamp.margin, 0, 200); range('lamp.beam', o.lamp.beam, 20, 120); range('lamp.pitch', o.lamp.pitch, 3, 100);
   range('drive.mA', o.drive.mA, 50, 3000); range('drive.supply', o.drive.supply, 5, 60); range('drive.reserve', o.drive.reserve, 1, 4);
   range('lamp.cover', o.lamp.cover, 0.1, 1); range('lamp.optics', o.lamp.optics, 0.1, 1); range('lamp.emitter_pitch', o.lamp.emitter_pitch, 0.35, 10);
+  range('cooling.ambient', o.cooling.ambient, 0, 60); range('cooling.limit', o.cooling.limit, o.cooling.ambient + 5, 90);
+  if (o.cooling.sink != null) range('cooling.sink', o.cooling.sink, 0.01, 50);
+  if (!BUILDS.includes(o.board.build)) throw Error(`no build "${o.board.build}": ${BUILDS.join(', ')}`);
   if (o.lamp.clusters != null) range('lamp.clusters', o.lamp.clusters, 1, 200);
   if (!DRIVERS[o.drive.driver]) throw Error(`no driver "${o.drive.driver}": ${Object.keys(DRIVERS).join(', ')}`);
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(o.day.noon)) throw Error('day.noon is HH:MM');
@@ -203,11 +209,51 @@ function share(o, counts, clusters) {
   }
   return holds;
 }
-function strings(o, leds, on) {
+const most = (o, vf) => Math.max(1, Math.floor(Math.min(o.drive.supply * KEEP, o.drive.supply - 4) / vf));    // LEDs in a string
+// One LED board, the same for every cluster: a row for each chain of a colour, the longest in the middle, wires at both
+// ends, so that one copper layer does without crossings. Lengths in mm from the middle of the LEDs, x to the right and
+// y down on the board's LED side. A chain too long for a row turns round at its end.
+export const TILE = { side: 8, strip: 7.5, least: 16 };         // beside the rows, above and below them, half the least width
+export function tile(o, per, on) {
+  const pitch = Math.max(8, o.lamp.emitter_pitch * 10), chains = [];
+  for (const k of o.channels) for (let left = per[k], n = Math.ceil(left / most(o, on[k].vf)), i = 0; n > 0; n--, i++) { const size = Math.ceil(left / n); left -= size; chains.push({ channel: k, id: o.set[k].mark + 'abcdefghijklmnopqrstuvwxyz'[i], size }); }
+  const rowsAt = w => chains.reduce((s, c) => s + Math.ceil(c.size / w), 0), half = w => Math.max(TILE.least, w * pitch / 2 + TILE.side), tall = n => (n * pitch) / 2 + TILE.strip;
+  let wide = 1; for (let w = 2; w <= 40; w++) { const f = v => Math.max(half(v), tall(rowsAt(v))) + 0.01 * half(v); if (f(w) < f(wide) - 1e-9) wide = w; }
+  const sorted = [...chains].sort((a, b) => a.size - b.size), rank = c => (sorted.indexOf(c) % 2 ? 1 : -1) * (sorted.length - sorted.indexOf(c));
+  const rows = rowsAt(wide); let row = 0;
+  for (const c of chains.sort((a, b) => rank(a) - rank(b))) {
+    const n = Math.ceil(c.size / wide); c.leds = [];
+    for (let j = 0, left = c.size; j < n; j++, row++, left -= wide) {
+      const here = Math.min(wide, left), way = j % 2 ? -1 : 1, from = n === 1 ? -(here - 1) / 2 : -(wide - 1) / 2;
+      for (let i = 0; i < here; i++) c.leds.push({ x: way * (from + i) * pitch, y: (row - (rows - 1) / 2) * pitch, way });
+    }
+  }
+  return { chains, pitch, wide, rows, half: half(wide), tall: tall(rows) };
+}
+function strings(o, leds, on, one) {
   const out = [];
+  if (one) {                                 // whole chains, joined through the neighbouring boards
+    for (const k of o.channels) {
+      let s = 0;
+      for (const c of one.chains.filter(q => q.channel === k)) {
+        const left = leds.filter(l => l.chain === c.id && !l.link), n = Math.ceil(left.length / Math.max(1, Math.floor(most(o, on[k].vf) / c.size)));
+        let at = left.reduce((a, l) => (!a || l.x + l.y < a.x + a.y ? l : a), null);
+        for (let i = 0; i < n; i++) {
+          const size = Math.ceil(left.length / (n - i)), id = `${o.set[k].mark}${++s}`, over = []; let place = 0;
+          while (over.length < size) {
+            const next = left.reduce((a, l) => (!a || Math.hypot(l.x - at.x, l.y - at.y) < Math.hypot(a.x - at.x, a.y - at.y) ? l : a), null);
+            left.splice(left.indexOf(next), 1); over.push(next.cluster); at = next;
+            for (const l of leds) if (l.cluster === next.cluster && l.chain === c.id) { l.string = id; l.place = ++place; }
+          }
+          out.push({ id, channel: k, leds: place, volts: place * on[k].vf, mA: o.drive.mA, chain: c.id, clusters: over });
+        }
+      }
+    }
+    return out;
+  }
   for (const k of o.channels) {
-    const most = Math.max(1, Math.floor(Math.min(o.drive.supply * KEEP, o.drive.supply - 4) / on[k].vf)), left = leds.filter(l => l.channel === k);
-    const n = Math.ceil(left.length / most);
+    const full = most(o, on[k].vf), left = leds.filter(l => l.channel === k);
+    const n = Math.ceil(left.length / full);
     let at = left.reduce((a, l) => (!a || l.x + l.y < a.x + a.y ? l : a), null);
     for (let s = 0; s < n; s++) {
       const size = Math.ceil(left.length / (n - s)), mine = [];
@@ -227,13 +273,21 @@ function strings(o, leds, on) {
 
 export function design(input) {
   // Left to itself, a cluster has enough LEDs to mix its colours: fewer clusters if they would be nearly empty
-  const first = lay(input), few = Math.min(9, first.channels.length + 3);
-  if (first.lamp.clusters || first.positions || first.leds.length >= few * first.clusters.length) return first;
-  return lay({ ...input, lamp: { ...input?.lamp, clusters: Math.max(1, Math.round(first.leds.length / few)) } });
+  const own = input?.lamp?.clusters || input?.positions, alike = (input?.board?.build ?? DEFAULTS.board.build) === 'tiles';
+  if (own) return lay(input);
+  const first = lay(alike ? { ...input, board: { build: 'one' } } : input), few = Math.min(9, first.channels.length + 3), n = first.clusters.length;
+  const enough = first.leds.length >= few * n, most = enough ? n : Math.max(1, Math.round(first.leds.length / few));
+  if (!alike) return enough ? first : lay({ ...input, lamp: { ...input?.lamp, clusters: most } });
+  // boards that are all alike take whole numbers of each colour: the number of boards that wastes the fewest LEDs
+  let best = null;
+  for (let t = most; t >= Math.max(1, Math.ceil(0.7 * most)); t--) { const c = first.channels.reduce((s, k) => s + t * alikeOn(first.counts[k], t), 0) + 1.5 * t; if (!best || c < best.c) best = { t, c }; }
+  return lay({ ...input, lamp: { ...input?.lamp, clusters: best.t } });
 }
+const alikeOn = (count, boards) => { const near = Math.max(1, Math.round(count / boards)); return near * boards >= 0.88 * count ? near : near + 1; };      // the reserve may give a little
 function lay(input) {
   const o = complete(input), p = o.tank.outline, k = absorption(o.target.tint), pass = o.lamp.cover * o.lamp.optics;
-  const on = {}, clusters = o.positions || spots(o), notes = [];
+  const on = {}, clusters = o.positions || spots(o), notes = [], say = (level, text) => notes.push({ level, text });
+  const tiles = o.board.build === 'tiles', per = {};
   for (const c of o.channels) on[c] = emitterAt(o.set[c], o.drive.mA);
   const lit = grid(p, Math.max(2, Math.sqrt(area(p) / 500)));
   // what a µmol/s of each colour gives on average at the target depth, the clusters alike
@@ -247,11 +301,20 @@ function lay(input) {
     const flux = o.target.par * (all ? (mix[c] || 0) / all : 1 / o.channels.length) / gain[c];
     counts[c] = o.counts ? Math.round(o.counts[c]) : Math.max(1, Math.ceil(flux * o.drive.reserve / on[c].photons));
     if (counts[c] > 500) throw Error(`${counts[c]} LEDs of ${c}: too little of the light gets there`);
+    if (tiles) {                             // the same number on every board; a little of the reserve may go, never all of it
+      const n = clusters.length;
+      per[c] = o.counts ? Math.max(1, Math.ceil(counts[c] / n)) : alikeOn(counts[c], n);
+      if (o.counts && per[c] * n !== counts[c]) say('look', `${o.set[c].name}: ${per[c] * n} LEDs instead of ${counts[c]}, so that all ${n} LED boards are alike.`);
+      counts[c] = per[c] * n;
+    }
     peak[c] = 100 * flux / (counts[c] * on[c].photons);
   }
-  const holds = share(o, counts, clusters), leds = [];
+  const one = tiles ? tile(o, per, on) : null, leds = [];
+  const holds = one ? clusters.map(() => one.chains.flatMap(c => c.leds.map(() => c.channel))) : share(o, counts, clusters);
+  if (one) clusters.forEach((q, i) => one.chains.forEach(c => c.leds.forEach((l, j) => leds.push({ channel: c.channel, cluster: i + 1, x: q[0] - l.x / 10, y: q[1] - l.y / 10, chain: c.id, link: j }))));
+  else
   holds.forEach((h, i) => { const at = ring(h.length, o.lamp.emitter_pitch); h.forEach((channel, j) => leds.push({ channel, cluster: i + 1, x: clusters[i][0] + at[j][0], y: clusters[i][1] + at[j][1] })); });
-  const runs = strings(o, leds, on);
+  const runs = strings(o, leds, on, one);
 
   const tables = new Map();
   // Light by channel at a depth, at given levels (% of full current; default the day's peak). Light falls a little less
@@ -273,7 +336,6 @@ function lay(input) {
   const full = o.channels.reduce((s, c) => s + counts[c] * on[c].watts, 0), day = o.channels.reduce((s, c) => s + counts[c] * on[c].watts * Math.min(100, peak[c]) / 100, 0);
   const heat = o.channels.reduce((s, c) => s + counts[c] * on[c].heat, 0);
 
-  const say = (level, text) => notes.push({ level, text });
   for (const c of o.channels) {
     if (peak[c] > 100) say('bad', `${o.set[c].name}: ${counts[c]} LEDs are too few, the target takes ${Math.round(peak[c])} % of their light.`);
     if (o.drive.mA > o.set[c].max) say('bad', `${o.set[c].name}: ${o.drive.mA} mA is above the ${o.set[c].max} mA it is taken to stand.`);
@@ -288,12 +350,36 @@ function lay(input) {
   if (tone > 12) say('look', `Colours do not mix everywhere: a colour's share is up to ${tone.toFixed(0)} points off its mean. Closer clusters or a higher lamp helps.`);
   if (clusters.some(q => !inside(p, q[0], q[1]))) say('look', 'A cluster stands outside the tank.');
   const crowd = Math.max(...holds.map(h => h.length));
-  if (crowd > 12) say('look', `${crowd} LEDs in one cluster: more clusters spread the heat and the light.`);
+  if (!one && crowd > 12) say('look', `${crowd} LEDs in one cluster: more clusters spread the heat and the light.`);
   if (o.drive.supply > 60) say('bad', 'Keep the supply at 60 V or less.');
 
-  return { ...o, on, clusters, holds, leds, counts, peak, strings: runs, field, target_field: target, floor, top, tone, absorb: k, notes,
-    watts: { full, day, heat, supply: Math.ceil(full / 0.9 / 0.8 / 10) * 10, heatsink: heat }, points: curve(o, peak),
+  const warm = heat ? cooling(o, on, counts, peak, clusters, leds, one) : null;
+  if (o.cooling.sink != null && warm.board > o.cooling.limit) say('look', `The LED boards get ${warm.board.toFixed(0)} °C at midday, ${o.cooling.limit} °C was allowed: a heatsink of ${warm.need.toFixed(2)} K/W or less.`);
+  if (o.cooling.sink != null && warm.full > 60) say('look', `With every LED full the LED boards would get ${warm.full.toFixed(0)} °C: the firmware dims from 60 °C on.`);
+  if (warm.need <= 0.02) say('bad', 'No heatsink keeps the LED boards that cool: allow more in cooling.limit, or more clusters.');
+  if (warm.chip > HEAT.chip) say('bad', `The hottest LEDs get about ${warm.chip.toFixed(0)} °C inside. Less current, more LEDs.`);
+  if (one && Math.max(one.half, one.tall) > 50) say('look', `The LED boards are ${Math.round(2 * one.half)} × ${Math.round(2 * one.tall)} mm. Up to 100 × 100 mm they are cheap: more clusters make them smaller.`);
+
+  return { ...o, on, per, tile: one, clusters, holds, leds, counts, peak, strings: runs, field, target_field: target, floor, top, tone, absorb: k, notes,
+    watts: { full, day, heat, supply: Math.ceil(full / 0.9 / 0.8 / 10) * 10, sink: warm }, points: curve(o, peak),
     dli: 0, ...daily(o, peak, target.mean) };
+}
+
+// Temperatures, °C, with the heat going from chip to pad to aluminium to heatsink to air. need: the heatsink that keeps the
+// LED boards at the limit at midday, K/W; dark and bare: a level aluminium sheet that does the same, cm²
+function cooling(o, on, counts, peak, clusters, leds, one) {
+  const c = o.cooling, at = share => o.channels.reduce((s, k) => s + counts[k] * on[k].heat * share(k), 0), day = k => Math.min(100, peak[k]) / 100;
+  const each = clusters.map((q, i) => { const mine = leds.filter(l => l.cluster === i + 1); return { heat: mine.reduce((s, l) => s + on[l.channel].heat * day(l.channel), 0), full: mine.reduce((s, l) => s + on[l.channel].heat, 0), cm2: one ? 4 * one.half * one.tall / 100 : Math.PI * (1 + Math.max(0, ...mine.map(l => Math.hypot(l.x - q[0], l.y - q[1])))) ** 2 }; });
+  const joint = Math.max(...each.map(e => e.heat / e.cm2)) * HEAT.joint, jointFull = Math.max(...each.map(e => e.full / e.cm2)) * HEAT.joint;
+  const need = (c.limit - c.ambient - joint) / at(day), sink = c.sink ?? need, board = c.ambient + at(day) * sink + joint, full = c.ambient + at(() => 1) * sink + jointFull;
+  const over = Math.max(...o.channels.map(k => on[k].heat * day(k) * (HEAT.pad[o.board.build] + (o.set[k].rth ?? HEAT.led))));
+  return { day: at(day), need, board, full, chip: board + over, over, dark: 1e4 / Math.max(need, 1e-3) / HEAT.sheet.dark, bare: 1e4 / Math.max(need, 1e-3) / HEAT.sheet.bare };
+}
+
+export function warmth(d) {                 // the same in words
+  const c = d.cooling, w = d.watts.sink, side = v => { const cm = Math.ceil(Math.sqrt(v)); return `${cm} × ${cm} cm`; };
+  return [`Heatsink: ${w.need.toFixed(2)} K/W or less keeps the LED boards at ${c.limit} °C at midday in ${c.ambient} °C air (${w.day.toFixed(0)} W of heat). A level aluminium sheet of 3 mm does it with about ${side(w.dark)} painted dark, ${side(w.bare)} bare, air on both sides`,
+    `LED boards ${w.board.toFixed(0)} °C at midday${c.sink == null ? ' with that' : ` with ${c.sink} K/W`}, ${w.full.toFixed(0)} °C if every LED were full and nothing dimmed; the hottest chip ${w.chip.toFixed(0)} °C`];
 }
 
 // ---- the day
@@ -319,6 +405,7 @@ function daily(o, peak, mean) {
   for (let m = 0; m < 1440; m += 5) { const l = levelsAt(d, m); sum += o.channels.reduce((s, c) => s + (o.target.mix[c] || 0) / all * (peak[c] ? l[c] / peak[c] : 0), 0) * 300; }
   return { dli: sum * mean / 1e6 };         // mol/m² a day at the target depth
 }
+export const sensors = d => d.tile ? Math.min(8, d.clusters.length) : 1;       // thermometers the controller reads
 export function commands(d) {               // what the firmware is told, over USB or Bluetooth
   const dr = DRIVERS[d.drive.driver], pr = PRESETS[d.preset], out = ['++defaults'];
   d.channels.forEach((c, i) => out.push(`++ch ${i + 1} ${dr.hz} ${dr.off} ${dr.lo} ${dr.hi}`));
@@ -327,6 +414,7 @@ export function commands(d) {               // what the firmware is told, over U
   for (const q of d.points) out.push(`++at ${clock(q.minute)} ${d.channels.map(c => +level(q.level[c]).toFixed(2)).join(' ')}`);
   const moon = d.channels.indexOf(pr.moon);
   if (moon >= 0 && dr.floor < 1) out.push(`++moon ${moon + 1} 0.2`);
+  if (d.tile) out.push(`++temps ${sensors(d)}`);
   out.push(`++ramp ${pr.ramp[0]} ${pr.ramp[1]}`, '++save');
   return out;
 }
@@ -349,4 +437,4 @@ export function spectrumAt(d, depth, level = d.peak) {      // straight down, ph
 
 // ---- files
 
-export const csv = d => ['led,emitter,channel,string,place,cluster,x_mm,y_mm', ...d.leds.map((l, i) => `D${i + 1},${l.channel},${d.channels.indexOf(l.channel) + 1},${l.string},${l.place},${l.cluster},${(l.x * 10).toFixed(2)},${(l.y * 10).toFixed(2)}`)].join('\n') + '\n';
+export const csv = d => ['led,emitter,channel,string,place,cluster,chain,x_mm,y_mm', ...d.leds.map((l, i) => `D${i + 1},${l.channel},${d.channels.indexOf(l.channel) + 1},${l.string},${l.place},${l.cluster},${l.chain || ''},${(l.x * 10).toFixed(2)},${(l.y * 10).toFixed(2)}`)].join('\n') + '\n';

@@ -9,6 +9,7 @@
 #define LAMP_CHANNELS 8
 #define LAMP_POINTS   12
 #define LAMP_FULL     10000
+#define LAMP_SENSORS  8
 
 typedef struct {
     uint16_t minute;                    // of the day, 0 to 1439
@@ -33,6 +34,7 @@ typedef struct {
     uint16_t moon_level;                // at full moon
     int16_t warm, hot;                  // tenths of a degree at the LED board: starts to dim, reaches `hot_level`
     uint16_t hot_level;                 // also what is allowed when the sensor is broken
+    uint8_t sensors;                    // thermometers, 1 to 8: one on each LED board, by the analog switch
     uint16_t no_clock;                  // share of the curve's highest levels while the time is not known
 } lamp_config_t;
 
@@ -47,6 +49,8 @@ uint16_t lamp_curve(const lamp_config_t *c, int ch, uint32_t second_of_day);
 uint16_t lamp_ramp(const lamp_config_t *c, uint32_t now);
 uint16_t lamp_moon(uint32_t now);                           // lit share of the disc, 0 to 10000
 uint16_t lamp_heat(const lamp_config_t *c, int tenths);     // the most any channel may have
+// The hottest of them; LAMP_NO_SENSOR if any is missing: the board it was on may be the hot one
+int lamp_hottest(const int *tenths, int n);
 // All of it together. now 0: the time is not known.
 void lamp_levels(const lamp_config_t *c, uint32_t now, int tenths, uint16_t level[LAMP_CHANNELS]);
 uint16_t lamp_duty(const lamp_output_t *o, uint16_t level);

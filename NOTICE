@@ -6,3 +6,9 @@ under the Apache License 2.0: designer/pcbcraft.wasm is its engine compiled to W
 named below, unchanged. To build it again: cargo build --release --target wasm32-unknown-unknown in sandbox/.
 
 PCBCraft commit: 4845cc2a95f6f20add9d7a2967c8ed0e2cd9667d
+
+designer/viewer/ is PCBCraft's board view (app/dist/ of the same repository, without the schematic and review pages), so
+that a board looks here as it does there; from commit 70212ab6. Changed: index.html is board.html and loads board.js,
+which is sandbox/web/board.js with the parts' 3D models added. In designer/viewer/vendor/: three.js, Copyright
+2010-2026 three.js authors, MIT licence (LICENSE-three.txt), with its copy of chevrotain 9.0.1, Copyright SAP SE or an
+SAP affiliate company, Apache License 2.0.

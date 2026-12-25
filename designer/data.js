@@ -44,3 +44,9 @@ export const DRIVERS = {
   pwm:    { name: 'PWM input, 1 kHz (ready-made modules, LDD-H kind)', hz: 1000, off: 0, lo: 0, hi: 100, floor: 0 },
   deep:   { name: 'Fast PWM input, 20 kHz, dims to 0.1 % (MP24881 kind)', hz: 20000, off: 0, lo: 0, hi: 100, floor: 0.1 },
 };
+
+// Heat on its way out, sources and reasons in docs/basis.md. pad: from an LED's heat pad to the aluminium, K/W, by build
+// (test/thermal.mjs works it out); led: from the light-giving chip to the pad, K/W, on the careful side of 3535 parts
+// ("rth" in an emitter of your own); joint: a board's contact to the heatsink with paste, K·cm²/W; sheet: what a
+// square metre of level plate gives to still air, both sides together, W/K, painted or anodised and bare.
+export const HEAT = { pad: { tiles: 15, one: 19 }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110 };

@@ -12,9 +12,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { DRIVERS, EMITTERS, PRESETS } from '../designer/data.js';
-import { board, pcb, project } from '../designer/board.js';
+import { boards, pcb, project } from '../designer/board.js';
 import * as E from '../designer/engine.js';
-import { boardFiles, folder, open, slug, stringsCsv, zip } from '../designer/pack.js';
+import { boardFiles, boardName, folder, open, slug, stringsCsv, zip } from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
 
 const PAGE = 'https://hardcraft-ai.github.io/ledcraft/designer/';
@@ -25,18 +25,20 @@ const r = (v, n = 0) => +v.toFixed(n);
 
 function summary(d) {
   return {
-    name: d.name, preset: d.preset, tank: d.tank, target: d.target, lamp: { ...d.lamp, clusters: d.clusters.length }, drive: d.drive,
+    name: d.name, preset: d.preset, tank: d.tank, target: d.target, lamp: { ...d.lamp, clusters: d.clusters.length }, drive: d.drive, board: d.board,
     leds: d.leds.length, channels: d.channels.map((c, i) => ({ channel: i + 1, led: c, name: d.set[c].name, count: d.counts[c], midday_percent: r(d.peak[c], 1) })),
     clusters: d.clusters.map((q, i) => ({ cluster: i + 1, x_cm: r(q[0], 1), y_cm: r(q[1], 1), leds: d.holds[i] })),
     strings: d.strings.map(s => ({ ...s, volts: r(s.volts, 1) })),
     par: { target: { depth: d.target.depth, mean: r(d.target_field.mean), min: r(d.target_field.min), max: r(d.target_field.max) }, bottom: { depth: d.tank.water, mean: r(d.floor.mean), min: r(d.floor.min), max: r(d.floor.max) }, near_surface_max: r(d.top.max) },
-    dli: r(d.dli, 1), watts: { midday: r(d.watts.day), all_full: r(d.watts.full), heat: r(d.watts.heat), supply_at_least: d.watts.supply }, notes: d.notes,
+    dli: r(d.dli, 1), watts: { midday: r(d.watts.day), all_full: r(d.watts.full), heat: r(d.watts.heat), supply_at_least: d.watts.supply },
+    cooling: { ...d.cooling, sink_at_most_K_per_W: r(d.watts.sink.need, 2), board_midday_C: r(d.watts.sink.board), board_all_full_C: r(d.watts.sink.full), hottest_chip_C: r(d.watts.sink.chip), sheet_dark_cm2: r(d.watts.sink.dark), sheet_bare_cm2: r(d.watts.sink.bare) }, notes: d.notes,
   };
 }
 function text(d) {
   const s = summary(d), out = [`${s.name}: ${PRESETS[d.preset].name}`,
     `${s.leds} LEDs in ${s.lamp.clusters} clusters, ${s.strings.length} drivers at ${d.drive.mA} mA from ${d.drive.supply} V; ${s.watts.midday} W at midday, ${s.watts.all_full} W all full, ${s.watts.heat} W of it heat`,
-    `PAR at ${d.target.depth} cm: mean ${s.par.target.mean} (wanted ${d.target.par}), ${s.par.target.min} to ${s.par.target.max}; bottom ${s.par.bottom.mean}; near the surface up to ${s.par.near_surface_max}; ${s.dli} mol/m² a day`, ''];
+    `PAR at ${d.target.depth} cm: mean ${s.par.target.mean} (wanted ${d.target.par}), ${s.par.target.min} to ${s.par.target.max}; bottom ${s.par.bottom.mean}; near the surface up to ${s.par.near_surface_max}; ${s.dli} mol/m² a day`,
+    ...E.warmth(d), ''];
   for (const c of s.channels) out.push(`  channel ${c.channel}  ${c.name.padEnd(20)} ${String(c.count).padStart(3)} LEDs, ${c.midday_percent} % at midday`);
   out.push('', ...s.notes.map(n => `  ${n.level === 'bad' ? 'WRONG' : 'look'}: ${n.text}`));
   return out.join('\n').trimEnd();
@@ -52,15 +54,18 @@ try {
     else if (what === 'board' || what === 'pack') {
       let files = what === 'pack' ? had.board : null;             // a board that came with the design goes along as it is
       if (!files) {
-        const b = board(d), name = slug(d.name), pro = project(b, name);
-        const a = (await engine(readFileSync(here('designer/pcbcraft.wasm'))))(routing(pcb(d, b, name, input), pro));
-        if (!a.ok) throw Error(a.error);
-        files = boardFiles(d, b, input, a.board);
-        console.log(`${b.w} × ${b.h} mm, ${b.parts.length} parts, ${a.metrics.vias} vias, ${a.metrics.unconnected_links ? `NOT READY: ${a.metrics.unconnected_links} connections missing` : 'all connected'}`);
-        for (const n of b.notes) console.log(`  ${n.level === 'bad' ? 'WRONG' : 'look'}: ${n.text}`);
-        if (a.metrics.unconnected_links || b.notes.some(n => n.level === 'bad')) process.exitCode = 2;
+        const list = boards(d), route = await engine(readFileSync(here('designer/pcbcraft.wasm'))), texts = [];
+        for (const b of list) {
+          const name = boardName(d, b), a = route(routing(pcb(d, b, name, input), project(b, name)));
+          if (!a.ok) throw Error(a.error);
+          texts.push(a.board);
+          console.log(`${b.title}${b.pieces > 1 ? `, ${b.pieces} alike` : ''}: ${b.w} × ${b.h} mm, ${b.copper === 1 ? 'aluminium, 1 layer' : b.metal ? 'aluminium, 2 layers' : 'FR-4, 2 layers'}, ${b.parts.length} parts, ${a.metrics.vias} vias, ${a.metrics.unconnected_links ? `NOT READY: ${a.metrics.unconnected_links} connections missing` : 'all connected'}`);
+          for (const n of b.notes) console.log(`  ${n.level === 'bad' ? 'WRONG' : 'look'}: ${n.text}`);
+          if (a.metrics.unconnected_links || b.notes.some(n => n.level === 'bad')) process.exitCode = 2;
+        }
+        files = boardFiles(d, list, input, texts);
       }
-      if (what === 'board') { mkdirSync(dir, { recursive: true }); for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, n)), { recursive: true }); writeFileSync(join(dir, n), t); } console.log(`${dir}: ${Object.keys(files).join(', ')}`); }
+      if (what === 'board') { mkdirSync(dir, { recursive: true }); for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(join(dir, n)), { recursive: true }); writeFileSync(join(dir, n), t); } console.log(`${dir}: ${Object.keys(files).filter(f => !f.includes('ledcraft.')).join(', ')}`); }
       else { writeFileSync(dir, await zip(await folder(input, p => readFileSync(here(p)), files))); console.log(dir); }
     } else {
       mkdirSync(dir, { recursive: true });

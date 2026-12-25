@@ -25,6 +25,8 @@ Two or three questions at a time, in the user's own words, and take what they al
 5. **What light have they had until now?** It decides the slow start.
 6. **Is there a power supply already?** An old laptop's (19 V, 65 to 90 W) runs a small lamp: `"supply": 19`, the lowest voltage it will get.
 
+7. **What will the lamp hang in?** Open air, or a closed hood that gets warm: `"cooling": { "ambient": 35 }`.
+
 Take defaults for the rest and say which you took.
 
 ## 2. Write the design file
@@ -59,7 +61,11 @@ Lines with `WRONG` must go. Lines with `look` are for you to weigh, and to tell 
 | Much brighter near the surface | hang it higher with a narrower `beam`: the light then falls less with depth |
 | Colours do not mix | fewer, fuller clusters closer together, or higher |
 | Driver has no moonlight | `"driver": "deep"` or `"pwm"` |
+| LEDs added so that all LED boards are alike | `counts` that divide by the number of boards, or leave `counts` out |
+| LED boards too warm, or no heatsink is enough | a better heatsink (a smaller `cooling.sink`), more clusters, less `mA` |
 | Too many LEDs for the purse | more `mA` (heat, shorter life), narrower `beam`, or a smaller `target.par` said aloud |
+
+`show` also tells the heatsink, as K/W and as the size of a plain aluminium sheet: say it to the user, it is part of what they must buy.
 
 A **deep tank** (over 60 cm) wants a narrower lens, 60° or so. A **shallow** one a wide lens. Compare two or three variants in
 a small table rather than describing them.

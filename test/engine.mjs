@@ -47,6 +47,17 @@ for (const preset of Object.keys(PRESETS)) for (const shape of E.SHAPES) for (co
   assert.ok(d.points.length <= 12 && d.points.every((q, i) => !i || q.minute > d.points[i - 1].minute), `${what}: curve`);
   const keys = new Set(d.leds.map(l => `${l.x.toFixed(3)},${l.y.toFixed(3)}`)); assert.equal(keys.size, d.leds.length, `${what}: one LED a place`);
 }
+// whole numbers of each colour on every LED board, however many there are; heat adds up
+{
+  const d = E.design({ counts: { royal: 10, coolwhite: 7 }, lamp: { clusters: 4 } });
+  assert.deepEqual([d.counts.royal % d.clusters.length, d.counts.coolwhite % d.clusters.length], [0, 0]); assert.ok(d.notes.some(n => /alike/.test(n.text)));
+  const a = E.design({ cooling: { sink: 0.5 } }), w = a.watts.sink;
+  near(w.board, 28 + w.day * 0.5, 2, 'air, heat times resistance, and the joint'); assert.ok(w.full > w.board && w.chip > w.board);
+  const need = E.design({ cooling: { sink: w.need } }).watts.sink; near(need.board, 55, 0.01, 'the heatsink it asks for keeps the limit');
+  near(E.design({ cooling: { ambient: 20 } }).watts.sink.need, w.need * 35 / 27, w.need * 0.05, 'cooler air, smaller heatsink');
+  assert.ok(E.design({ cooling: { sink: 3 } }).notes.some(n => /°C/.test(n.text)), 'a small heatsink is said');
+  assert.throws(() => E.design({ board: { build: 'three' } }), /no build/);
+}
 const base = { preset: 'reef-lps', tank: { width: 100, water: 70 } }, at = depth => E.design({ ...base, target: { depth } });
 assert.ok(at(60).leds.length > at(20).leds.length, 'deeper takes more LEDs');
 assert.ok(E.absorption(0.4)[26] > 0.4 && E.absorption(0)[5] < 0.02, 'red goes first in clear water');
