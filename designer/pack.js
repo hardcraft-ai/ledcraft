@@ -148,7 +148,7 @@ ${[...(b.copper === 1 ? [['decision', '', 'One copper layer on aluminium: no via
   ['warning', '', `Rev A has not been built or tested.${b.id === 'control' ? '' : ' The LED pads are the common 3535 size: check polarity and size against the chosen LED.'}`]]
   .map(([kind, at, t], i) => `- **N${i + 1}** \`${kind}\`${at ? ' ' + at : ''} ledcraft: ${t}`).join('\n')}
 `;
-const SITE = 'https://github.com/hardcraft-ai/ledcraft/blob/main/', PAGE = 'https://hardcraft-ai.github.io/ledcraft/designer/';
+const SITE = 'https://github.com/hardcraft-ai/ledcraft/blob/main/', PAGE = 'https://ledcraft.hardcraft.ai/';
 export const CARRY = ['skill/ledcraft/SKILL.md', 'skill/ledcraft-build/SKILL.md', 'docs/basis.md', 'docs/wiring.md', 'hw/README.md', 'tools/ledcraft.mjs', 'package.json', 'LICENSE', 'NOTICE',
   ...['data.js', 'engine.js', 'panels.js', 'board.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
 // `get` gives a file of this repository as bytes. Skills go where Claude Code finds them; what is not carried is linked.

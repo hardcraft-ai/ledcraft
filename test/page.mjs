@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The design page in a real browser, as a hand uses it: CHROME=/path/to/chrome node test/page.mjs
+// GPU=metal (a Mac) draws with the computer's own graphics instead of in software: much faster
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ const server = createServer((q, a) => {
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
 const home = mkdtempSync(join(tmpdir(), 'ledcraft-'));
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--window-size=1600,1200', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', ...(process.env.GPU ? [`--use-angle=${process.env.GPU}`] : ['--disable-gpu', '--enable-unsafe-swiftshader']), '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--window-size=1600,1200', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const port = await new Promise((r, no) => { let s = ''; chrome.stderr.on('data', b => { s += b; const m = s.match(/ws:\/\/[^:]+:(\d+)/); if (m) r(m[1]); }); chrome.on('exit', () => no(Error('no browser: ' + s))); });
 const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
 const ws = new WebSocket(tab.webSocketDebuggerUrl), waits = new Map(), wrong = [];
@@ -75,12 +76,18 @@ try {
   const give = (name, code) => run(`{ const t = new DataTransfer(); t.items.add(new File([${code}], ${JSON.stringify(name)})); const f = document.getElementById('file'); f.files = t.files; f.dispatchEvent(new Event('change')); }`);
   await give('x.json', JSON.stringify(JSON.stringify(small)));
   await until('the design opens', 'document.getElementById("took").textContent.startsWith("Opened x.json")');
+  // the view's frame has no size when it opens, as on a tablet: the board must be seen all the same
+  await run('document.getElementById("pcb").style.cssText = "width:0;height:0"');
   await run('document.getElementById("make").click()');
+  await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await rest(300);
+  await run('document.getElementById("pcb").style.cssText = ""'); await rest(500);
+  assert.ok(await run('document.getElementById("pcb").contentWindow.pcbcraft.view.camera.position.toArray().every(Number.isFinite)'), 'the camera is at a place, not lost');
   await until('the board is made', 'document.getElementById("boardnow").textContent.startsWith("✓")');
   assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries');
   const seen = 'document.getElementById("pcb").contentWindow.pcbcraft';
   const shows = (what, kind, n) => until(what, `(() => { const p = ${seen}?.view?.parts; return p && p.filter(q => /${kind}/.test(q.part.footprint)).length >= ${n} && p.some(q => q.model); })()`);
   await shows('the first board in PCBCraft\'s view, with 3D models', 'LDD', 2);
+  assert.equal(await run('document.getElementById("boardnotes").textContent.includes("flat instead")'), false, 'seen in 3D');
   assert.equal(await run('document.querySelectorAll("#which input").length'), 2, 'two boards to choose from');
   assert.match(await run('document.getElementById("boardsum").textContent'), /^2 boards over the tank.*flat cables: \d+ × \d+ mm/, 'what the lamp is made of');
   assert.match(await run('document.getElementById("boardwhat").textContent'), /^Board A: \d+ × \d+ mm/, 'which board is shown');

@@ -94,10 +94,51 @@
     then = null;
   };
 
+  // What goes wrong here is told to the page around: the board must not just be missing.
+  const told = new Set();
+  const trouble = (text) => {
+    if (told.has(text)) return;
+    told.add(text);
+    window.parent.postMessage({ from: 'board', type: 'trouble', text }, '*');
+  };
+  window.addEventListener('error', (e) => e.message && !/WebGL/.test(e.message) && trouble(e.message));
+  window.addEventListener('unhandledrejection', (e) => trouble(String(e.reason?.message || e.reason)));
+  // The flat drawing needs no 3D: for when the 3D picture cannot be had.
+  let flat = null; // of its own, when the app's page did not start at all
+  const goFlat = (why) => {
+    trouble(`${why} The board is shown flat instead.`);
+    document.querySelector('[data-mode=flat]')?.click();
+  };
+  document.addEventListener('webglcontextlost', () => goFlat('This device stopped the 3D picture.'), true);
+  // Is anything in the 3D picture? Looked at a moment after a board came.
+  const empty = (v) => {
+    v.renderer.render(v.scene, v.camera);
+    const gl = v.renderer.getContext();
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    if (!w || !h || gl.isContextLost()) return false; // out of sight, or told already
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let i = 3; i < px.length; i += 4) if (px[i]) return false;
+    return true;
+  };
+  const check = () => {
+    const v = window.pcbcraft?.view;
+    if (!v?.data || document.querySelector('[data-mode=flat].on') || !empty(v)) return;
+    v.frame();
+    v.controls.update();
+    if (empty(v)) goFlat('The 3D picture came out empty on this device.');
+  };
+  let soon = 0;
+
   let words = '';
   window.addEventListener('message', (e) => {
     if (e.source !== window.parent) return;
     const m = e.data || {};
+    if (flat) {
+      if (m.type === 'board') { flat.setScene(m.scene); say(m.say); }
+      return;
+    }
+    if (m.type === 'board') { clearTimeout(soon); soon = setTimeout(check, 1500); }
     if (m.type === 'board') {
       words = m.say || '';
       if (m.models) models = { ...models, ...m.models };
@@ -141,8 +182,17 @@
     }
   });
 
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
     const P = window.pcbcraft;
+    if (!P?.view) {
+      const { LayerPanels } = await import('./panels.js');
+      const root = document.getElementById('panels');
+      root.style.display = 'grid';
+      flat = new LayerPanels(root);
+      flat.editable = false;
+      document.querySelector('.bar').style.display = 'none';
+      trouble('This browser gives no 3D picture. The board is shown flat instead.');
+    }
     if (P?.view) {
       P.view.editable = false;
       // The parts let the tracks under them show: here the routing is the thing to see.

@@ -4,7 +4,7 @@ An aquarium lamp made for one tank: its shape, its depth, and what lives in it, 
 tank or tell your AI assistant about it; LedCraft works out the LEDs, where they go, the drivers, the light in the
 water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluetooth and USB.
 
-**[Open the design page](https://hardcraft-ai.github.io/ledcraft/designer/)** (runs in the browser, sends nothing anywhere)
+**[Open the design page](https://ledcraft.hardcraft.ai/)** (runs in the browser, sends nothing anywhere)
 
 ![The design page: a tank that narrows towards the back, its light in three dimensions and from above, the day and the circuit board](docs/img/designer.jpg)
 
