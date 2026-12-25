@@ -4,6 +4,7 @@ import { DRIVERS, EMITTERS, PRESETS } from './data.js';
 import * as B from './board.js';
 import * as C from './cost.js';
 import * as E from './engine.js';
+import { FINISHES, FRAMES, LID_FINISHES } from './housing.js';
 import * as K from './pack.js';
 import { routing } from './router.js';
 
@@ -246,7 +247,7 @@ function drawNow() {
 let whole = null, later = 0;
 function wholeSoon() { clearTimeout(later); if (whole) later = setTimeout(() => whole.show(d, levels()), 350); }
 const noWhole = why => { $('whole').hidden = true; $('wholenote').textContent = why; };
-import('./scene.js').then(m => { whole = m.start($('whole'), noWhole); window.ledcraft = { whole }; whole.show(d, levels()); }).catch(e => { console.warn(e); whole = null; noWhole('This browser does not draw in 3D: the finished lamp cannot be shown here. Everything else works.'); });
+import('./scene.js').then(m => { whole = m.start($('whole'), noWhole); window.ledcraft = { whole }; whole.closer($('closer').getAttribute('aria-pressed') === 'true'); whole.show(d, levels()); }).catch(e => { console.warn(e); whole = null; noWhole('This browser does not draw in 3D: the finished lamp cannot be shown here. Everything else works.'); });
 function draw() { drawDay(); drawDeep(); drawSpec(); drawNow(); }
 
 // ---- hands on it
@@ -261,6 +262,7 @@ form.addEventListener('input', e => {
     if (el.id === 'preset') { const keep = input.target?.depth; input.target = keep === undefined ? {} : { depth: keep }; delete input.counts; delete input.positions; if (input.lamp) delete input.lamp.beam; }
     if (/^(tank\.(width|depth|back)|lamp\.(clusters|margin))/.test(el.dataset.at)) delete input.positions;
     put(el.dataset.at, v);
+    if (el.dataset.at === 'housing.frame') put('housing.finish', null); if (el.dataset.at === 'housing.lid') put('housing.lid_finish', null);
   } else if (el.id === 'shape') {
     delete input.positions;
     if (el.value === 'own') put('tank.outline', structuredClone(d.tank.outline)); else { put('tank.outline', null); put('tank.back', null); put('tank.shape', el.value); }
@@ -332,7 +334,7 @@ tank.onkeydown = e => { const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], 
 // ---- the circuit board: placed here, routed by PCBCraft's engine in a worker, drawn as it goes
 
 let made = null, worker = null, at = 0;                // made: { files, list: [{ title, path, scene, metrics, what }], of: the design it is from }
-const isFor = () => JSON.stringify({ ...input, name: d.name, order: 0, camera: 0 });      // what the boards do not depend on is left out
+const isFor = () => JSON.stringify({ ...input, name: d.name, order: 0, camera: 0, housing: [d.housing.frame, d.housing.fan] });      // what the boards do not depend on is left out
 const ask = (req, tell) => new Promise((ok, no) => {
   worker ??= new Worker(new URL('router.js', import.meta.url), { type: 'module' });
   worker.onmessage = e => e.data.progress ? tell?.(e.data.progress) : e.data.answer.ok ? ok(e.data.answer) : no(Error(e.data.answer.error));
@@ -363,7 +365,8 @@ const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 
 function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
   document.querySelector('[data-get=board]').disabled = !made; $('noboards').hidden = made?.of === isFor(); $('noboardswhy').textContent = made ? 'The boards were made before you changed the design: make them again.' : 'No circuit boards are in it yet.';
-  $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
+  $('again').hidden = !wrong || busy; $('make').hidden = !!made && !busy && !wrong && made.of === isFor(); // boards that came out right need no button
+  $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
   if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : `✓ All connected${made.took ? `, routed in ${made.took}` : ''}. Not built or tested by anyone yet.`;
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
 }
@@ -471,20 +474,21 @@ document.querySelectorAll('[data-get]').forEach(b => b.onclick = async () => {
   if (kind === 'txt') save(`${name}-lamp.txt`, E.commands(d).join('\n') + '\n', 'text/plain');
   if (kind === 'link') { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }
 });
-// ---- the four steps: the tank, the light, the boards, the price. The page is one; a step shows its part
+// ---- the five steps: the tank, the light, the boards, the price, the finished lamp. The page is one; a step shows its part
 
 let stage = 0;
-const NEXT = { 1: 'Next: light and LEDs →', 2: 'Next: make the boards →', 3: 'Next: what it costs →' };
+const NEXT = { 1: 'Next: light and LEDs →', 2: 'Next: make the boards →', 3: 'Next: what it costs →', 4: 'Next: the finished lamp →' };
 function go(n, quiet) {
   if (n === stage) return; stage = n; document.body.dataset.step = n;
   document.querySelectorAll('[data-go]').forEach(b => { const k = +b.dataset.go; if (k === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('done', k < n); });
-  $('back').style.visibility = n > 1 ? '' : 'hidden'; $('next').textContent = NEXT[n] || 'Take everything (ZIP)';
+  $('back').style.visibility = n > 1 ? '' : 'hidden'; $('next').textContent = NEXT[n] || 'Ask for a quote';
+  $('wholetitle').textContent = n === 5 ? 'The finished lamp' : 'On your tank'; if (n === 1 || n === 5) closer(n === 5); if (n === 5) askable();
   if (!quiet) scrollTo({ top: 0 });
   if (d) { draw(); money(); }
 }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
 $('back').onclick = () => go(stage - 1); $('toboards').onclick = begin;
-$('next').onclick = () => stage === 2 ? begin() : stage < 4 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
+$('next').onclick = () => stage === 2 ? begin() : stage < 5 ? go(stage + 1) : ($('quoteview').scrollIntoView({ block: 'start' }), $('quote').email.focus({ preventScroll: true }));
 
 // ---- the price (cost.js)
 
@@ -495,6 +499,7 @@ function money() {
   const o = d.order, c = C.cost(d);
   document.querySelector('.soldered').hidden = o.solder === 'self';
   $('where').textContent = c?.total ? `about ${C.range(c.total)}` : '';
+  if (stage === 5) finished();
   if (stage !== 4) return;
   $('costtotal').textContent = c?.total ? C.range(c.total) : c ? C.NO_TOTAL : 'Prices are worked out for boards over the tank only';
   $('costwhat').textContent = c?.total ? `${o.lamps > 1 ? `${o.lamps} lamps, ${C.range(c.each)} each; ` : ''}tax of ${o.tax} % included, boards from ${c.best.name}` : '';
@@ -508,6 +513,52 @@ function money() {
   if (c.makes.length) $('makes').replaceChildren(heads('Housing, by who makes it', 'Price'), ...c.makes.map(m => { const tr = row(m.name, C.range(m.total)); if (m === c.house) tr.className = 'best'; return tr; }));
   $('houserows').replaceChildren(...rowsOf('What the housing takes', c.house?.rows, c.house?.total)); $('camerarows').replaceChildren(...rowsOf('Camera', c.camera?.rows, c.camera?.total)); $('partrows').replaceChildren(...rowsOf('Part', c.parts.rows, c.parts.total));
 }
+
+// ---- the finished lamp: how it looks, and what somebody asks for building it, about
+
+const closer = on => { $('closer').setAttribute('aria-pressed', on); $('closer').textContent = on ? 'The whole tank' : 'Closer to the lamp'; whole?.closer(on); };
+$('closer').onclick = () => closer($('closer').getAttribute('aria-pressed') !== 'true');
+function finished() {
+  const h = d.house, el = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
+  const pick = (name, colour, price, on, change) => { const b = el('button', { type: 'button' }, el('i', {}), el('span', { textContent: name }), el('small', { textContent: price })); b.firstChild.style.setProperty('--c', colour); b.setAttribute('aria-pressed', on); b.onclick = () => { for (const [k, v] of Object.entries(change)) put('housing.' + k, v); update(); }; return b; };
+  const focus = [...$('finishes').querySelectorAll('button')].indexOf(document.activeElement), b = h && C.built(d);
+  if (!d.panels) $('finishes').replaceChildren(el('p', { className: 'hint', textContent: 'A housing goes round "Boards over the tank": choose them in step 3.' }));
+  else $('finishes').replaceChildren(
+    ...Object.entries(FRAMES).filter(([k]) => FINISHES[k]).flatMap(([k, f]) => { const own = h?.frame.kind === k ? d : E.design({ ...input, housing: { ...input.housing, frame: k, finish: null } }); return [el('b', { textContent: `${f.name} frame` }), ...Object.entries(FINISHES[k]).map(([id, s]) => { const p = C.built(own, { ...s, id }); return pick(s.name, s.colour, p ? C.range(p.each) : '', h?.frame.kind === k && h.finish.id === id, { frame: k, finish: id }); })]; }),
+    ...(h ? [el('b', { textContent: 'Lid' }), ...Object.entries(LID_FINISHES).flatMap(([k, all]) => Object.entries(all).map(([id, s]) => pick(s.name, s.colour, k === 'plywood' ? 'wood' : 'aluminium', h.lid.kind === k && h.lidFinish.id === id, { lid: k, lid_finish: id })))] : []));
+  if (focus >= 0) $('finishes').querySelectorAll('button')[focus]?.focus();
+  const n = d.order.lamps; $('quoteask').hidden = !b;
+  $('where').textContent = b ? `built for you: about ${C.range(b.total)}` : '';
+  $('quotewhat').textContent = b ? `${n > 1 ? `${n} lamps, ` : ''}${h.finish.name.toLowerCase()}, ${h.lid.kind === 'plywood' ? 'birch plywood' : h.lidFinish.name.toLowerCase()} lid` : '';
+  $('quotetotal').textContent = b ? C.range(b.total) : h ? 'No estimate for boards of this size' : 'Choose a frame to see the finished lamp';
+  $('quotenote').textContent = b ? `An estimate, not an offer${n > 1 ? `: ${C.range(b.each)} a lamp` : ''}. Tax of ${d.order.tax} % is counted in. The hours of work are our guess, for nobody has built this lamp yet; whoever builds it gives the price.` : '';
+  $('quoterows').replaceChildren(...rowsOf('What it is made of', b?.rows.map(r => ({ ...r, by: '' })), b?.total));
+  $('quotelink').href = `${HOME}?step=5#${pack(input)}`;
+}
+// The form is there only where the page's own server takes it: elsewhere, a copy of the page or a phone's file, a link leads to it
+const HOME = 'https://ledcraft.hardcraft.ai/', FORM = '/api/forms/ledcraft-quote'; let asked = false;
+async function askable() {
+  if (asked) return; asked = true;
+  try {
+    if (!(await fetch(FORM + '/challenge')).ok) return;
+    await import(new URL('/api/forms/altcha.js', location.href));
+    const w = document.createElement('altcha-widget'); w.setAttribute('challenge', FORM + '/challenge'); w.setAttribute('name', 'altcha'); w.setAttribute('auto', 'onfocus');
+    $('quotecheck').append(w); $('quote').hidden = false; $('quoteaway').hidden = true;
+  } catch (e) { console.warn(e); }
+}
+$('quote').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, say = t => { $('quotesaid').textContent = t; }, b = d.house && C.built(d); if (!b) return;
+  for (const [name, what] of [['email', 'an email address we can answer to'], ['country', 'the country the lamp goes to']]) if (!f[name].checkValidity()) { say(`We need ${what}.`); f[name].focus(); return; }
+  const data = new URLSearchParams(new FormData(f)); if (!data.get('altcha')) { say('One moment: the check against robots is still running. Press again in a second.'); return; }
+  const z = E.bounds(d.house.outer);
+  data.set('lamp', `${d.name}: ${$('quotewhat').textContent}, ${(z.x1 - z.x0).toFixed(0)} × ${(z.y1 - z.y0).toFixed(0)} cm, ${d.leds.length} LEDs, ${d.house.hang}${d.camera === 'none' ? '' : ', camera'}`); data.set('lamps', d.order.lamps); data.set('estimate', C.range(b.total)); data.set('link', `${HOME}?step=5#${pack(input)}`);
+  const button = f.querySelector('[type=submit]'); button.disabled = true; say('Sending…');
+  try {
+    const a = await (await fetch(FORM, { method: 'POST', headers: { Accept: 'application/json' }, body: data })).json();
+    if (a.ok) { say('Thank you. Your request is with us, and we answer by email.'); f.message.value = ''; } else say(a.koodi === 'raja' ? 'Too many requests from here just now: try again in an hour.' : 'It was not accepted: check the address, wait a moment and press again.');
+  } catch { say('It did not go through. Your design is safe on this page: try again in a moment.'); }
+  button.disabled = false;
+};
 
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f); };
@@ -528,6 +579,6 @@ $('preset').append(...Object.entries(PRESETS).map(([k, p]) => new Option(p.name,
 $('driver').append(...Object.entries(DRIVERS).map(([k, p]) => new Option(p.name, k)));
 const start = () => { try { if (location.hash.length > 1) take(unpack(location.hash.slice(1))); } catch { /* not ours */ } if (!d) { input = {}; update(true); } };
 addEventListener('hashchange', start);
-go(1, true);
+go(+new URLSearchParams(location.search).get('step') === 5 ? 5 : 1, true);
 new ResizeObserver(() => { if (d) draw(); }).observe($('views'));
 start();

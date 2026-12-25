@@ -106,8 +106,9 @@ export const DEFAULTS = {
   // tiles: one small LED board a cluster, all alike, and a controller board; one: all on one board
   board: { build: 'panels', width: 570, height: 470 },
   cooling: { ambient: 28, limit: 55, sink: null },                                           // °C round the lamp, °C the LED boards may have at midday, the heatsink's K/W
-  // round boards over the tank (housing.js): frame oak, aluminium or none; lid aluminium or plywood; legs or wires; rim: cm of glass above the water
-  housing: { frame: 'oak', lid: 'aluminium', hang: 'legs', fan: true, rim: 3 },
+  // round boards over the tank (housing.js): frame oak, aluminium or none; lid aluminium or plywood; legs or wires; rim: cm of glass above the water;
+  // finish and lid_finish: FINISHES and LID_FINISHES there, null for the plain one
+  housing: { frame: 'oak', finish: null, lid: 'aluminium', lid_finish: null, hang: 'legs', fan: true, rim: 3 },
   day: { noon: '15:00' },
   camera: 'none',                                                                            // side: a small night camera at the end glass (camera.js)
   order: { lamps: 1, assembled: 1, solder: 'leds', housing: 'cut', tax: 25 },                              // what the price is worked out for (cost.js); tax in %
