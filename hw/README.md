@@ -21,7 +21,7 @@ times over; other shapes take a few kinds.
 - **What it costs in drivers:** at least one module for each colour on every board. A 4 m tank takes four times as many as with
   `tiles`; for lamps of up to four boards the difference is small.
 - **Size:** makers take more than one thinks as a bare board (JLCPCB says 670 × 600 mm for two layers), but less when they solder too
-  (500 × 460 mm there). Not priced yet.
+  (500 × 460 mm there). The design page estimates the price.
 
 The two others:
 
