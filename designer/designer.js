@@ -218,7 +218,7 @@ function drawSpec() {
   hover(f, x => { const i = Math.max(0, Math.min(30, Math.round((x - 400) / 10))); return `${E.NM[i]} nm\nsurface ${(100 * a[i] / most).toFixed(0)} %\nbottom ${(100 * b[i] / most).toFixed(0)} %`; });
 }
 function words() {
-  const w = d.watts.sink, facts = [[d.tile ? 'LEDs on boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
+  const w = d.watts.sink, facts = [[d.tile ? 'LEDs in LED boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
     ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`], ['LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => [Object.assign(document.createElement('dt'), { textContent: a }), Object.assign(document.createElement('dd'), { textContent: b })]));
   const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];

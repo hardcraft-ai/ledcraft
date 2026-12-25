@@ -16,25 +16,30 @@ Read first: [docs/wiring.md](../../docs/wiring.md) (drivers, pull-downs, heat, s
 - **First lamp, no board of one's own:** LEDs on ready-made aluminium stars, screwed or glued to a heatsink at the places in `leds.csv`, LDD-H
   kind of driver modules, a Pico 2 W. `"driver": "pwm"`, `mA` = the module's current. A star is about 2 cm wide: set
   `"emitter_pitch": 2.1` so that the clusters have room, and run the design again.
-- **A board of one's own:** `node tools/ledcraft.mjs board design.json kicad` makes a whole KiCad project, placed and routed: LEDs, drivers, Pico and supply
-  on two-layer aluminium. See "The board" below.
+- **Boards of one's own, the cheap way (default):** `node tools/ledcraft.mjs board design.json kicad` makes two KiCad projects, placed and routed: `leds/`, a small
+  board for each cluster, all alike, one copper layer on aluminium; and `control/`, ordinary FR-4 with the drivers, the Pico, the supply and its
+  protection. `wiring.md` says which pad goes where. See "The boards" below.
+- **Everything on one large board:** `"board": { "build": "one" }`, two copper layers on aluminium. No wiring, but several times the price: only if
+  the user asks for it.
 - **Into an old lamp's case:** its opening as the lamp's place. Take the old ballast, igniter and all mains parts out; the new supply stays outside.
 
-## The board
+## The boards
 
-Read [hw/README.md](../../hw/README.md) first: what each part is there for, and what is missing. It takes `"driver": "pwm"` and a current the
+Read [hw/README.md](../../hw/README.md) first: what each part is there for, and what ordering costs. They take `"driver": "pwm"` and a current the
 driver module is made for (300, 350, 500, 600, 700 or 1000 mA).
 
 1. `node tools/ledcraft.mjs board design.json kicad`. Every line with `WRONG` is mended in the design, and the board made again.
-2. **Supply:** 10 to 24 V gives two round jacks, either polarity, and 5 V made on the board. More gives wire pads. For an old laptop supply:
-   `"supply": 19`, and compare the amperes in `kicad/README.md` with the supply's label.
+2. **Supply:** 10 to 24 V gives two round jacks, either polarity, and 5 V made on the board. More gives terminals, and 5 V must be brought too. For an old laptop supply:
+   `"supply": 19`, and compare the amperes in `kicad/control/README.md` with the supply's label.
 3. **The LED chosen decides the pads.** Hold its data sheet against `LED_3535`: size, which side is +, and that the heat pad is not joined to
-   either. If they differ, change `PRINTS.led` in `designer/board.js` and make the board again.
+   either. If they differ, change the pads in `LED` in `designer/board.js` and make the board again.
 4. **Changes by hand or with PCBCraft:** the folder of a packed ZIP is laid out as PCBCraft has its projects. Put it into the user's workspace
    (`pcbcraft home` tells where) and use its name: `pcbcraft check NAME`, `pcbcraft move`, `pcbcraft route`. LEDs are moved in the design, not on the
    board. A new board from the design overwrites the old one: agree with the user first.
-5. **Before ordering:** fill the zones, run KiCad's checks, have someone review it, and ask the maker whether two layers on aluminium, the vias and
-   the size are possible. Say that no such board has been built yet.
+5. **Before ordering:** fill the zones, run KiCad's checks, have someone review them. LED boards: aluminium, 1 layer, one for
+   each cluster. For one large board ask the maker about two layers with the metal **at the bottom**, the vias and the size. Say that no such board
+   has been built yet.
+6. **Heat:** `show` gives the heatsink. Paste and four screws under every LED board; the thermometer of each to the controller, as `wiring.md` says.
 
 ## Choose the controller
 
@@ -71,7 +76,9 @@ Send the lines of `lamp.txt` one by one over USB or Bluetooth, and wait for `ok`
 | Seen | Look at |
 |---|---|
 | Dark, `"mode":"no clock"` | no time: Wi-Fi, or `++time`; `++noclock` for the next power cut |
-| Never above 20 %, `"temp_c":null` | the temperature sensor is missing or broken |
+| Never above 20 %, `"temp_c":null` | a thermometer is missing or broken: `temps_c` shows which. `++temps` must be the number there really is |
+| One figure of `temps_c` well above the others | that LED board: screws, paste, air blocked |
+| Fuse F1 blows at full power | the current: a fuse carries three quarters of its figure for good. A higher supply voltage; never a larger fuse behind the round jacks |
 | Full light while starting | the pull-downs |
 | Weakest level is bright, then off | the driver's floor: 10 % with an analog input. `deep` or `pwm` |
 | Stripes on video | PWM dimming at 1 kHz: another driver |

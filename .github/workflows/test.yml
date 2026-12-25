@@ -13,6 +13,7 @@ jobs:
         with: { node-version: 24 }
       - run: node test/engine.mjs
       - run: node test/board.mjs
+      - run: node test/thermal.mjs
       - run: for f in examples/*.json; do node tools/ledcraft.mjs files $f out/$(basename $f .json) || exit 1; done
       - run: node test/page.mjs
   firmware:

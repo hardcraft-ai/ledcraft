@@ -64,6 +64,24 @@ When a part is chosen, put its own figures into the design file:
 `lines` is `[peak nm, width at half height nm, share of the power]`, one line for a coloured LED and two for a white; `wpe` is light
 power out by electric power in, at 700 mA and the temperature it will have. Photons per joule are nm / 119.6.
 
+## Heat
+
+All of it is worked out, nothing measured. From the light-giving chip outwards:
+
+| Step | Figure | From |
+|---|---|---|
+| Electric power that is not light | from `wpe` above, about half | the LED figures |
+| Chip to the LED's heat pad | 9 K/W | **our careful assumption** for 3535 parts, many are better. Your part's own: `"rth"` in `emitters` |
+| Heat pad to the aluminium | 15 K/W on the small LED boards, 19 K/W on the one large board | worked out on a grid by `test/thermal.mjs`: 35 µm copper, 0.1 mm of insulation of 1 W/mK. The large board has a second layer of insulation |
+| LED board to heatsink | 2 K·cm²/W | **our assumption** for paste and a not quite flat surface |
+| Heatsink to air | what the page asks for, or `cooling.sink` | |
+| A level aluminium sheet | 15 W/K for a square metre painted or anodised dark, 6 bare | textbook formulas for a level plate 30 cm wide in still air, 27 °C above it, both sides together: about 6 by air, and 13 by radiation if dark (1 if bare); less a fifth, as no room is ideal |
+
+- The heatsink is sized for **midday**, not for every LED full: the firmware dims a lamp that gets hot. The tool tells both temperatures.
+- The defaults: 28 °C of air, 55 °C at the LED boards. Under a closed hood the air is warmer: measure and set it.
+- LEDs on ordinary FR-4 were left out: a via of 0.3 mm through 1.6 mm has about 170 K/W, so each LED would need a dozen or more covered vias
+  and an insulating sheet under the board. One layer on aluminium costs little more.
+
 ## Checking a built lamp
 
 Until someone does this, the figures are calculated only. With a PAR meter: every colour alone at full current, under a
