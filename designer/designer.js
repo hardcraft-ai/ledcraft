@@ -334,9 +334,10 @@ let viewer = null;
 function look(m) {
   viewer ??= new Promise(ok => {
     addEventListener('message', function ready(e) { if (e.source === $('pcb').contentWindow && e.data?.type === 'ready') { removeEventListener('message', ready); ok($('pcb').contentWindow); } });
+    addEventListener('message', e => { if (e.source === $('pcb').contentWindow && e.data?.type === 'trouble') $('boardnotes').append(Object.assign(document.createElement('li'), { className: 'look', textContent: e.data.text })); });
+    $('pcb').hidden = false;                            // before it loads: a frame out of sight has no size
     $('pcb').src = new URL('viewer/board.html', import.meta.url);
   });
-  $('pcb').hidden = false;
   return viewer.then(w => w.postMessage(m, '*'));
 }
 // The view's parts with the 3D models their footprints name, from the files beside the board

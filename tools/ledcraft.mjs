@@ -17,7 +17,7 @@ import * as E from '../designer/engine.js';
 import { boardFiles, boardName, folder, open, slug, stringsCsv, zip } from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
 
-const PAGE = 'https://hardcraft-ai.github.io/ledcraft/designer/';
+const PAGE = 'https://ledcraft.hardcraft.ai/';
 const [what, file, dir] = process.argv.slice(2);
 // a file of the repository, or of a folder this packed, where the skills stand elsewhere
 const here = p => { const at = q => new URL('../' + q, import.meta.url); return p.startsWith('skill/') && !existsSync(at(p)) ? at('.claude/skills/' + p.slice(6)) : at(p); };

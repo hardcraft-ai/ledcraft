@@ -615,8 +615,11 @@ export class BoardView {
 
   resize() {
     const r = this.canvas.parentElement.getBoundingClientRect();
+    // A frame not laid out yet has no size: a camera set by that would be infinitely far and never come back.
+    if (r.width < 1 || r.height < 1) return;
     this.renderer.setSize(r.width, r.height, false);
-    const first = this.camera.aspect === 1;
+    const first = !this.sized;
+    this.sized = true;
     this.camera.aspect = r.width / Math.max(r.height, 1);
     this.camera.updateProjectionMatrix();
     if (first && this.data) this.frame();
