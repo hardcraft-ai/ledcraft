@@ -26,7 +26,7 @@ const run = async code => { const r = (await send('Runtime.evaluate', { expressi
 const rest = ms => new Promise(r => setTimeout(r, ms));
 const mouse = (type, x, y, n = 1) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: n });
 const design = () => run('JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))');
-const set = (sel, v) => run(`{ const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }`).then(() => rest(400));
+const set = (sel, v) => run(`{ const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }`).then(() => rest(400)).then(() => run('new Promise(r => setTimeout(r, 150))'));      // the page's own clock: a slow drawing holds both up
 const fact = n => run(`document.querySelectorAll('#facts dd')[${n}].textContent`);
 
 try {
@@ -34,6 +34,7 @@ try {
   // as iOS 27 does it: a message's source is another object than the window it came from
   await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(MessageEvent.prototype, "source", { get: () => ({}) })' });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/designer/` }); await rest(1500);
+  for (let i = 0; i < 300 && !(await run('!!window.ledcraft?.whole?.world || document.getElementById("whole")?.hidden')); i++) await rest(200);
   const before = await fact(0);
   assert.match(before, /^\d+ in \d+$/);
   await set('#preset', 'planted-high');

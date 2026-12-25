@@ -63,9 +63,11 @@ export function start(canvas, trouble) {
   const hand = new OrbitControls(cam, canvas); Object.assign(hand, { enableDamping: true, dampingFactor: 0.08, minPolarAngle: 0.25, maxPolarAngle: 1.62, enablePan: false, zoomSpeed: 0.6 });
   hand.addEventListener('start', () => { idle = false; }); let idle = true;
   const sky = new THREE.HemisphereLight('#fff3dd', '#6b5a44', 0.55), sun = new THREE.DirectionalLight('#ffe7c4', 0.9); sun.castShadow = false; scene.add(sky, sun, sun.target);
-  let world = null, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false, open = 0, wish = 0, dirty = true, dpr = Math.min(2, devicePixelRatio || 1), slow = 0;
+  let world = null, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false, open = 0, wish = 0, dirty = true, fresh = 4, dpr = Math.min(2, devicePixelRatio || 1), slow = 0;
 
-  function clear() { if (!world) return; scene.remove(world.all); world.all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.shadow?.dispose?.(); for (const m of [o.material].flat()) if (m && !shared(m)) m.dispose(); }); world = null; }
+  // The old materials go only when the new ones have been drawn: the shaders they share then need no making again, which is what takes time
+  const old = [];
+  function clear() { if (!world) return; scene.remove(world.all); world.all.traverse(o => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.isLight) o.shadow?.dispose?.(); for (const m of [o.material].flat()) if (m && !shared(m)) old.push(m); }); world = null; }
 
   function build(d) {
     clear(); const K = stuffs(), all = new THREE.Group(), o = d.tank.outline, b = E.bounds(o), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, P = q => [q[0] - cx, q[1] - cy], line = o.map(P), w = b.x1 - b.x0, dep = b.y1 - b.y0, H = d.tank.water, h = d.house, rim = h ? d.housing.rim : 3, L = d.lamp.height;
@@ -151,7 +153,7 @@ export function start(canvas, trouble) {
     scene.add(all);
     world = { all, d, lidPart, boards, low, spin, spots, spill, surface, shaft, behind, veils, lens, halo, life, bed, floor, H, L, w, dep, tall, base, rim, reef, high: L + 12, turning: 0 };
     wet.deep.value = H; sun.position.set(-span, span * 1.4 + 60, span * 1.6); sun.target.position.set(0, -H / 2, 0);
-    frame(); dirty = true;
+    frame(); dirty = true; fresh = 4;
   }
   // the tank fills the picture; from a little to the right and above, where frame, lid and water are all seen
   function frame() {
@@ -170,10 +172,14 @@ export function start(canvas, trouble) {
     // evening in the room when the lamp is low: the room's own light goes with the day
     const room = 0.28 + 0.6 * k; sky.intensity = 0.34 * room; sun.intensity = 0.62 * room; scene.environmentIntensity = 0.36 * room; world.surface.material.uniforms.uRoom.value = 0.3 * room; scene.background.set('#b9a985').multiplyScalar(room); world.bright = k; dirty = true;
   }
-  let before = 0, clock = 0, drawn = 0;
+  // no graphics hardware at all: small and still from the start
+  { const x = gl.getContext().getExtension('WEBGL_debug_renderer_info'); if (x && /swiftshader|llvmpipe|software|basic render/i.test(gl.getContext().getParameter(x.UNMASKED_RENDERER_WEBGL))) { calm = true; dpr = 0.5; } }
+  let before = 0, clock = 0, drawn = 0, weak = 0;
   function draw(ms) {
     if (!seen || document.hidden || !world) { before = ms; return; }
-    const dt = Math.min(0.1, (ms - before) / 1000); before = ms;
+    const real = (ms - before) / 1000, dt = Math.min(0.1, real); before = ms;
+    // a device that cannot: a still picture, drawn when something in it changes, so that the rest of the page stays quick
+    if (!calm && fresh-- <= 0) { weak = real > 0.12 ? weak + (real > 0.4 ? 3 : 1) : Math.max(0, weak - 1); if (weak >= 6) { weak = 0; if (dpr > 0.75 && real < 0.4) dpr = 0.75; else { dpr = Math.min(dpr, 0.75); calm = true; } } }
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const size = gl.getSize(new THREE.Vector2()); if (size.x !== w || size.y !== h || gl.getPixelRatio() !== dpr) { gl.setPixelRatio(dpr); gl.setSize(w, h, false); const ratio = cam.aspect; cam.aspect = w / h; cam.updateProjectionMatrix(); if (Math.abs(ratio - cam.aspect) > 0.01 && idle) frame(); dirty = true; }
     if (Math.abs(wish - open) > 0.001) { open += (wish - open) * Math.min(1, dt * 5); const q = world, s = lift(); q.lidPart.position.y = open * s; q.boards.position.y = open * s * 0.42; dirty = true; }
@@ -182,7 +188,7 @@ export function start(canvas, trouble) {
     wet.t.value = clock; world.life.swim(clock); const blow = world.d.watts.sink.fan || 0; for (const f of world.spin) f.rotation.y -= dt * 16 * blow * world.bright;
     for (const v of world.veils) v.visible = v.userData.out.dot(new THREE.Vector3().subVectors(cam.position, v.userData.at)) < 0;
     if (dirty || ++drawn % (slow ? 4 : 2) === 0) gl.shadowMap.needsUpdate = true;
-    gl.render(scene, cam); dirty = false;
+    gl.render(scene, cam); dirty = false; for (const m of old.splice(0)) m.dispose();
     // a slow device gets fewer points before it gets fewer pictures
     if (dt > 0.036 && dt < 0.1) { if (++slow > 25 && dpr > 0.8) { dpr = Math.max(0.75, dpr * 0.8); slow = 1; } } else if (slow > 1) slow--;
   }
