@@ -4,5 +4,5 @@
   "tank": { "shape": "corner", "width": 70, "depth_front_back": 70, "water": 50 },
   "target": { "depth": 25 },
   "lamp": { "height": 25 },
-  "drive": { "driver": "deep" }
+  "drive": { "driver": "pwm" }
 }

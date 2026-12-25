@@ -2,7 +2,7 @@
 // The design page in a real browser, as a hand uses it: CHROME=/path/to/chrome node test/page.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, normalize } from 'node:path';
@@ -13,7 +13,7 @@ const server = createServer((q, a) => {
 }).listen(0, '127.0.0.1');
 await new Promise(r => server.on('listening', r));
 const home = mkdtempSync(join(tmpdir(), 'ledcraft-'));
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--window-size=1600,1200', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--disable-gpu', '--enable-unsafe-swiftshader', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${home}`, '--window-size=1600,1200', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const port = await new Promise((r, no) => { let s = ''; chrome.stderr.on('data', b => { s += b; const m = s.match(/ws:\/\/[^:]+:(\d+)/); if (m) r(m[1]); }); chrome.on('exit', () => no(Error('no browser: ' + s))); });
 const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
 const ws = new WebSocket(tab.webSocketDebuggerUrl), waits = new Map(), wrong = [];
@@ -68,14 +68,20 @@ try {
   // a small lamp's board, made and routed in the page; everything saved, and opened again
   await run(`{ window.saved = {}; const make = URL.createObjectURL; URL.createObjectURL = b => { window.last = b; return make(b); }; HTMLAnchorElement.prototype.click = function () { saved[this.download] = last; }; }`);
   const until = async (what, code, s = 60) => { for (let i = 0; i < s * 5; i++) { if (await run(code)) return; await rest(200); } assert.fail(`${what}: ${await run('document.getElementById("boardnow").textContent + " / " + document.getElementById("took").textContent + " / " + document.getElementById("error").textContent')} ${wrong}`); };
-  const small = { name: 'Nano räf', preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19 } };
+  const small = { name: 'Nano räf', preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'analog' } };
   const give = (name, code) => run(`{ const t = new DataTransfer(); t.items.add(new File([${code}], ${JSON.stringify(name)})); const f = document.getElementById('file'); f.files = t.files; f.dispatchEvent(new Event('change')); }`);
   await give('x.json', JSON.stringify(JSON.stringify(small)));
   await until('the design opens', 'document.getElementById("took").textContent.startsWith("Opened x.json")');
   await run('document.getElementById("make").click()');
   await until('the board is made', 'document.getElementById("boardnow").textContent.startsWith("✓")');
   assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries');
-  assert.ok(!(await run('document.getElementById("pcb").hidden')));
+  const seen = 'document.getElementById("pcb").contentWindow.pcbcraft';
+  const shows = (what, kind, n) => until(what, `(() => { const p = ${seen}?.view?.parts; return p && p.filter(q => /${kind}/.test(q.part.footprint)).length >= ${n} && p.some(q => q.model); })()`);
+  await shows('the controller in PCBCraft\'s view, with 3D models', 'LDD', 2);
+  assert.equal(await run('document.querySelectorAll("#which input").length'), 2, 'two boards to choose from');
+  if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-control.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
+  await run('document.querySelectorAll("#which input")[1].click()'); await shows('the LED board', 'LED', 3);
+  if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-leds.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
   await run('document.querySelector("[data-get=all]").click()'); await until('the ZIP', 'Object.keys(saved).includes("Nano-ra-f.zip")');
   await run('document.querySelector("[data-get=board]").click()'); await until('the board', 'Object.keys(saved).includes("Nano-ra-f-board.zip")');
   await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');

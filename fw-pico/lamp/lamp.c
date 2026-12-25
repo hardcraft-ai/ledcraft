@@ -11,6 +11,7 @@ void lamp_defaults(lamp_config_t *c) {
     c->warm = 600;
     c->hot = 750;
     c->hot_level = 2000;
+    c->sensors = 1;
     c->no_clock = 0;
 }
 
@@ -24,6 +25,7 @@ const char *lamp_check(const lamp_config_t *c) {
     if (c->ramp_from > LAMP_FULL || c->moon_level > LAMP_FULL || c->hot_level > LAMP_FULL || c->no_clock > LAMP_FULL)
         return "a share above 100 %";
     if (c->moon_channel > LAMP_CHANNELS) return "no such moon channel";
+    if (c->sensors < 1 || c->sensors > LAMP_SENSORS) return "1 to 8 thermometers";
     if (c->warm >= c->hot) return "dimming must start below the hot limit";
     if (c->utc_offset < -720 || c->utc_offset > 840) return "UTC offset";
     return NULL;
@@ -75,6 +77,15 @@ uint16_t lamp_heat(const lamp_config_t *c, int t) {
     if (t == LAMP_NO_SENSOR || t >= c->hot) return c->hot_level;
     if (t <= c->warm) return LAMP_FULL;
     return (uint16_t)(LAMP_FULL - (int32_t)(LAMP_FULL - c->hot_level) * (t - c->warm) / (c->hot - c->warm));
+}
+
+int lamp_hottest(const int *t, int n) {
+    int most = LAMP_NO_SENSOR;
+    for (int i = 0; i < n; i++) {
+        if (t[i] == LAMP_NO_SENSOR) return LAMP_NO_SENSOR;
+        if (t[i] > most) most = t[i];
+    }
+    return most;
 }
 
 void lamp_levels(const lamp_config_t *c, uint32_t now, int tenths, uint16_t level[LAMP_CHANNELS]) {

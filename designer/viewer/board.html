@@ -1,0 +1,330 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta name="robots" content="noindex">
+<script src="./board.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCBCraft</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+:root {
+  --bg: #0b0e14; --panel: #121722; --panel2: #171d2b; --line: #263042; --text: #dfe6f3; --dim: #8b97ad;
+  --brass: #d9b45a; --neon: #35d6ee; --bad: #ff5d6c; --good: #4ade80;
+  font: 13px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+body { display: grid; grid-template-columns: 318px 1fr 348px; }
+aside { background: var(--panel); overflow-y: auto; padding: 12px; }
+aside.left { border-right: 1px solid var(--line); }
+aside.right { border-left: 1px solid var(--line); }
+main { position: relative; background: radial-gradient(ellipse at 50% 35%, #1b2436 0%, #0b0e14 70%); min-width: 0; }
+canvas#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#panels { position: absolute; inset: calc(var(--bar-h, 36px) + 10px) 8px 52px 8px; display: none; gap: 8px; }
+.panel { position: relative; border: 1px solid var(--line); border-radius: 8px; background: #0d111a; min-width: 0; min-height: 0; overflow: hidden; }
+.panel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plabel { position: absolute; left: 8px; top: 5px; z-index: 1; font-size: 12px; color: var(--dim); }
+.pbig { position: absolute; right: 6px; top: 4px; z-index: 2; padding: 0 6px; font-size: 14px; line-height: 20px; background: rgba(18,23,34,.7); border: 1px solid var(--line); border-radius: 5px; color: var(--dim); cursor: pointer; }
+.pbig:hover { color: var(--neon); }
+.pcoords { position: absolute; right: 8px; bottom: 6px; z-index: 3; padding: 1px 6px; border-radius: 4px; background: rgba(13,17,26,.75); font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; pointer-events: none; }
+h1 { font-size: 17px; margin: 0 0 2px; letter-spacing: .04em; }
+h1 b { color: var(--brass); font-weight: 650; }
+.file { color: var(--dim); font-size: 12px; word-break: break-all; min-height: 17px; margin-bottom: 8px; }
+section { border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; background: var(--panel2); }
+section > h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin: 0; padding: 8px 10px; color: var(--dim); display: flex; gap: 8px; align-items: center; }
+section > h2 i { font-style: normal; color: var(--bg); background: var(--brass); border-radius: 50%; width: 18px; height: 18px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; }
+section > div { padding: 2px 10px 10px; }
+label { display: grid; grid-template-columns: 1fr 104px; align-items: center; gap: 8px; margin: 5px 0; color: var(--dim); }
+label.check { grid-template-columns: 16px 1fr; }
+label small { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+input, select, button { font: inherit; color: var(--text); background: #0d111a; border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; min-width: 0; }
+input[type=range] { padding: 0; accent-color: var(--brass); }
+input[type=checkbox] { accent-color: var(--brass); }
+button { cursor: pointer; background: #1b2334; }
+button:hover:not(:disabled) { border-color: var(--brass); }
+button:disabled { opacity: .45; cursor: default; }
+button.go { background: var(--brass); color: #17130a; border-color: var(--brass); font-weight: 650; }
+button.stop { background: var(--bad); color: #1a0508; border-color: var(--bad); font-weight: 650; }
+.row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.row > * { flex: 1; }
+.size { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 6px; align-items: center; margin: 5px 0; }
+.hint { color: var(--dim); font-size: 12px; margin: 4px 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.kv span:nth-child(odd) { color: var(--dim); }
+.bar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+.bar > * { pointer-events: auto; background: rgba(18,23,34,.82); backdrop-filter: blur(6px); }
+.bar .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.bar .seg button { border: 0; border-radius: 0; background: transparent; }
+.bar .seg button.on { background: var(--brass); color: #17130a; }
+#legend { flex-wrap: wrap; align-items: center; padding: 0 3px; }
+#legend span { display: flex; align-items: center; gap: 5px; padding: 5px 7px; cursor: default; white-space: nowrap; border-radius: 4px; }
+#legend span i { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
+#legend span small { opacity: .6; }
+#legend span.on { background: rgba(255,255,255,.12); }
+.status { position: absolute; left: 10px; bottom: 10px; right: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(18,23,34,.82); backdrop-filter: blur(6px); border: 1px solid var(--line); font-variant-numeric: tabular-nums; display: flex; gap: 14px; flex-wrap: wrap; min-height: 34px; }
+.status b { color: var(--neon); font-weight: 600; }
+/* The box beside the pointer: the same as the schematic's (sch.html #tip). */
+#ptip { position: fixed; z-index: 50; pointer-events: none; padding: 5px 8px; border-radius: 6px; background: rgba(11,14,20,.94); border: 1px solid #26304a; max-width: 360px; display: none; line-height: 1.35; font: 13px ui-sans-serif, system-ui, -apple-system, sans-serif; color: #d7deea; }
+#ptip b { color: #7dd3fc; }
+#ptip i { color: #8a96ad; font-style: normal; }
+.find { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; background: rgba(18,23,34,.9); backdrop-filter: blur(6px); border: 1px solid #ff4fd8; z-index: 5; }
+.find input { width: 300px; background: transparent; border: 0; outline: none; color: inherit; font: inherit; }
+.find span { color: #9aa6bd; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.find.none { border-color: var(--bad); }
+.status .err { color: var(--bad); }
+canvas#chart { width: 100%; height: 150px; display: block; background: #0d111a; border-radius: 6px; border: 1px solid var(--line); }
+.big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.big div { background: #0d111a; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.big b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+.big span { color: var(--dim); font-size: 11px; }
+.big .ok b { color: var(--good); } .big .no b { color: var(--bad); }
+#mem b { color: var(--text); font-weight: 600; } #mem .high { color: var(--bad); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; }
+th { text-align: right; color: var(--dim); font-weight: 500; padding: 3px 4px; position: sticky; top: 0; background: var(--panel2); }
+td { text-align: right; padding: 3px 4px; border-top: 1px solid var(--line); white-space: nowrap; }
+th:nth-child(2), td:nth-child(2) { text-align: left; }
+tr.best td { color: var(--good); }
+tr:hover td { background: #1b2334; }
+td button { padding: 0 6px; font-size: 11px; }
+.points { max-height: 44vh; overflow-y: auto; }
+#drop { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--dim); }
+#drop > div { border: 1px dashed var(--line); border-radius: 14px; padding: 34px 46px; background: rgba(18,23,34,.6); }
+#drop > div > b { color: var(--text); font-size: 16px; display: block; margin-bottom: 6px; }
+#drop b { color: var(--text); }
+#drop.over { background: rgba(11,14,20,.86); z-index: 4; }
+#drop.over > div { background: var(--panel); }
+#branchbox td:first-child { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+#branchbox tbody tr:not(.best) { cursor: pointer; }
+#projbox { margin-top: 16px; max-height: 46vh; overflow-y: auto; }
+#projbox th { background: transparent; }
+#projbox td, #projbox th, #branchbox td:first-child, #branchbox th:first-child { text-align: left; }
+#projbox tr { cursor: pointer; }
+#projbox td:first-child { color: var(--text); font-weight: 600; }
+#branchbox th:nth-child(2), #branchbox td:nth-child(2) { text-align: right; }
+#branchbox td i { font-style: normal; color: var(--dim); }
+#branchbox td button + button { margin-left: 4px; }
+#ask { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(11,14,20,.72); }
+#ask > div { max-width: 540px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+#ask p { margin: 0 0 6px; white-space: pre-line; word-break: break-word; }
+#ask .row { justify-content: flex-end; }
+#ask .row > * { flex: 0 0 auto; min-width: 96px; }
+ul.warn { margin: 6px 0 0; padding-left: 16px; color: var(--brass); font-size: 12px; }
+#outside { position: fixed; inset: 0; z-index: 19; display: none; place-items: center; background: rgba(11,14,20,.72); }
+#outside > div { width: min(680px, 92vw); max-height: 88vh; overflow-y: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+#outside h3 { margin: 0 0 8px; font-size: 15px; }
+#outside ul { margin: 0 0 8px; padding: 8px 10px 8px 24px; max-height: 32vh; overflow-y: auto; background: #0d111a; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#outside ul li b { color: var(--brass); font-weight: 600; }
+#outside .row { justify-content: flex-end; flex-wrap: wrap; }
+#outside .row > * { flex: 0 0 auto; }
+#outside textarea { width: 100%; min-height: 54px; resize: vertical; font: inherit; color: var(--text); background: #0d111a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; box-sizing: border-box; }
+#out_habit { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+#out_habit label { display: block; margin-top: 6px; color: var(--dim); }
+#out_habit label input, #out_habit label select, #out_habit label textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 3px; color: var(--text); }
+.habit { border-top: 1px solid var(--line); padding: 6px 0; font-size: 12px; }
+.habit:first-child { border-top: 0; }
+.habit .top { display: flex; align-items: center; gap: 6px; }
+.habit .top b { flex: 1 1 auto; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.habit .top i { font-style: normal; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.habit .top button { flex: 0 0 auto; min-width: 0; padding: 1px 7px; }
+.habit .what { color: var(--dim); margin: 2px 0 0 22px; }
+.habit .what code { color: var(--text); }
+.habit .what .needs { color: var(--brass); }
+.habit.off b, .habit.off .what { opacity: .5; }
+.hit { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 0; border-top: 1px solid var(--line); }
+.hit:first-child { border-top: 0; }
+.hit .n { color: #38d9f5; font-weight: 600; min-width: 16px; }
+.hit .where { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hit .where i { font-style: normal; color: var(--dim); }
+.hit .like { color: var(--dim); }
+.hit button { flex: 0 0 auto; min-width: 0; padding: 1px 7px; }
+.alrow { display: flex; gap: 6px; margin-top: 6px; }
+.alrow input { flex: 1 1 auto; min-width: 0; }
+#al_said { width: 100%; margin-top: 6px; box-sizing: border-box; }
+</style>
+</head>
+<body>
+<aside class="left">
+  <h1><b>PCB</b>Craft</h1>
+  <div class="hint" id="build" title="The commit this app was built from (+: with changes not yet committed), and when"></div>
+  <div class="file" id="file"></div>
+  <div class="row" style="margin-top:0"><button id="open" class="go">Open…</button><button id="projects" title="The projects in your workspace">Projects</button><button id="save" disabled title="Write the board as it is here to its file, on the branch in use. Until then the file is untouched: every stage is kept as a restore point instead. Cmd-S or Ctrl-S.">Save</button></div>
+
+  <section><h2><i>1</i>Board</h2><div>
+    <div class="kv" id="info"><span>—</span><span>open a .kicad_pcb file</span></div>
+    <label style="margin-top:8px">Copper layers <span style="display:flex;gap:6px"><select id="b_layers" style="flex:1"></select><button id="b_layers_set" disabled>Set</button></span></label>
+    <label>Build-up <select id="b_stackup" style="grid-column:1/3"></select></label>
+    <label title="Inner layers given over to solid copper. Ground gets the first plane, then the supplies in the order of how many pads hang on them. Layers that have zones already are left alone.">Planes <span style="display:flex;gap:6px"><select id="b_planes" style="flex:1"><option>1</option><option selected>2</option><option>3</option><option>4</option></select><button id="b_planes_set" disabled>Set</button></span></label>
+    <label title="Covered (tented) vias lie under the solder mask: they are drawn so, and names may be printed over them. Open vias show their bare rings, and no ink goes on them.">Vias <select id="b_vias" disabled><option value="covered">covered by solder mask</option><option value="open">open in the mask</option></select></label>
+    <div class="hint" id="b_fab"></div>
+    <div class="row"><button id="b_like" disabled title="Size and shape, layers and build-up, design rules, mounting holes and zones from an earlier board">Take after another board…</button><button id="kicad" disabled style="flex:0 0 auto" title="The board file in KiCad's board editor">Open in KiCad</button></div>
+  </div></section>
+
+  <section><h2><i>2</i>Place</h2><div>
+    <label>Style <select id="p_style"><option>balanced</option><option>compact</option><option>roomy</option><option>grouped</option><option>grid</option></select></label>
+    <label>Board size <select id="p_board"><option value="keep">keep the outline</option><option value="size">as proposed below</option><option value="fit">fit around the result</option></select></label>
+    <div class="size"><input id="p_w" type="number" step="0.5" min="5"><span>×</span><input id="p_h" type="number" step="0.5" min="5"><button id="p_propose" title="Ask the placer for a size">Propose</button></div>
+    <label>Fill <small id="p_util_v"></small><input id="p_util" type="range" min="0.1" max="0.6" step="0.01" value="0.3" style="grid-column:1/3"></label>
+    <label>Spacing mm <input id="p_spacing" type="number" step="0.1" min="0" value="0.5"></label>
+    <label>Sides <select id="p_sides"><option value="keep">as on the board</option><option value="front">front only</option></select></label>
+    <label>Sheet grouping <input id="p_group" type="number" step="0.1" min="0" value="0.5"></label>
+    <label>Placer <select id="p_placer" title="Annealing on the processor, or a thousand placements at once on the GPU, the best kept"><option value="cpu">annealing</option><option value="gpu">GPU</option></select></label>
+    <label class="gpuonly">Candidates <input id="p_cands" type="number" step="64" min="8" max="4096" value="1024"></label>
+    <label class="gpuonly">Generations <input id="p_gens" type="number" step="1" min="0" max="100" value="10"></label>
+    <label class="gpuonly apponly" title="A trial: every pin carries its net's charge and pins of different nets push each other apart, which leaves room for the tracks. Strength[,power[,reach mm[,edge]]]: 3,1,30 is the long reach that was measured. Empty: no charge.">Net charge <input id="p_charge" type="text" placeholder="e.g. 3,1,30" spellcheck="false" autocomplete="off"></label>
+    <label class="check gpuonly apponly" title="A trial: the angle of every part is searched with its place, to a tenth of a degree, not in quarter turns only. Courtyards' corners are rounded where a part stands at an angle."><input id="p_any" type="checkbox"><span>parts at any angle (a trial)</span></label>
+    <label class="gpuonly apponly anyonly" title="How far a part turns for each mm the search would move it: 5 turns gently, 20 freely.">Turning °/mm <input id="p_aturn" type="number" step="1" min="0.5" max="90" value="5"></label>
+    <label class="gpuonly apponly anyonly" title="How far the corners of a courtyard are rounded when its part stands at an angle; 0 keeps them square.">Corner rounding mm <input id="p_around" type="number" step="0.5" min="0" max="10" value="1"></label>
+    <label class="gpuonly apponly" title="A trial: after the placement every part is turned where it stands, in steps of this many degrees, towards the pins it is wired to. 0: not done.">Turn in place, step ° <input id="p_settle" type="number" step="0.1" min="0" max="180" value="0"></label>
+    <label class="cpuonly">Effort <input id="p_effort" type="number" step="0.5" min="0.2" value="1"></label>
+    <label>Seed <input id="p_seed" type="number" step="1" min="1" value="1"></label>
+    <label class="check"><input id="p_rotate" type="checkbox" checked><span>turn parts in 90° steps</span></label>
+    <div class="row"><button id="place" class="go" disabled>Place</button></div>
+  </div></section>
+
+  <section><h2><i>3</i>Check and lock</h2><div>
+    <div class="hint"><b>H</b> hides the parts to show the bare board, once more shows the copper alone, and once more brings everything back.</div>
+    <div class="hint"><b>X</b> (or <i>Track</i> above the view) draws copper by hand: a click on copper starts a track of its net, it runs straight and then at 45°, a click fixes a corner, <b>V</b> sets a via, a click on the same net ends it. Red is too near another net, and is not laid. <b>Delete</b> over a track or via takes it up. When the copper is whole again, spots of the board that look like what you did are ringed and listed under <i>Like this</i>.</div>
+    <div class="hint">The view: drag turns it, the wheel zooms. To move it sideways drag with the <b>right button</b>, with <b>both buttons</b> or with <b>Shift</b> held; the <b>arrow keys</b>, a sideways swipe on a trackpad and <b>Shift</b> with the wheel do it too.</div>
+    <div class="hint">Click a part to pick it, <b>Shift</b>-click to pick several. <b>M</b> takes what is picked in hand: it follows the pointer, a click puts it down and <b>Escape</b> puts it back (dragging only turns the view, so nothing moves by accident). While it moves, lines show where its nets go, and the board turns green where its wiring would be shorter and red where longer. Near the line of a neighbour it falls into it: the lines show in grey, the one it sits on bright (hold <b>Shift</b> to move freely, in fine steps). <b>R</b> turns it a quarter and <b>Shift-R</b> an eighth, also while it is in your hand; on a routed board its tracks follow it as you move it; <b>L</b> or a <b>double-click</b> locks and unlocks. Locked parts wear a blue dashed frame and stay put when you place again. The same works in the Placement panel of the 2D view.</div>
+    <label class="check"><input id="m_sound" type="checkbox" checked><span title="A click when a part is dropped, a bright note when its tracks are back, a low one when something is refused or left open.">sounds</span></label>
+    <label class="check"><input id="m_reroute" type="checkbox" checked><span title="On a routed board a part you move takes its tracks along: they are taken up and its nets routed again, around everything that stays. Refused when the part would lie on another part or too near other copper. Several parts moved at once still need routing again.">a moved part takes its tracks along</span></label>
+    <div class="kv" id="sel"><span>—</span><span>nothing selected</span></div>
+    <div class="row"><button id="undo" disabled title="Back to before the last change: a move, a stage, a restore. Ctrl-Z or Cmd-Z. The last 40 changes are kept while the board is open.">Undo</button><button id="redo" disabled title="Forward again. Shift with Ctrl-Z or Cmd-Z.">Redo</button></div>
+    <div class="row"><button id="lock" disabled>Lock</button></div>
+    <div class="row"><button id="lock_all" disabled title="Lock every part where it stands">Lock all</button><button id="unlock_all" disabled title="Free every part for placing">Unlock all</button></div>
+    <div class="row"><button id="lock_chips" disabled title="Lock every part with more than four pads, and free the rest: placing then moves only the resistors, capacitors and transistors around the chips">Lock chips, free the small ones</button></div>
+  </div></section>
+
+  <section><h2><i>4</i>Route</h2><div>
+    <label title="Vinka, the grid router, the default: a search on a fine raster, the nets negotiating for its points. Fluva lays tracks by exact geometry, off any raster, legal by construction: fewer vias, but slower, and it still leaves more open.">Router <select id="r_router"><option value="vinka" selected>Vinka</option><option value="fluva">Fluva</option></select></label>
+    <label class="check fluvaonly apponly" title="A trial: Fluva's tracks run at any angle, not in 45° steps. For a board whose parts stand at any angle; on other boards the 45° steps have left fewer links open."><input id="r_any" type="checkbox"><span>tracks at any angle (a trial)</span></label>
+    <label class="fluvaonly apponly" title="A trial, when the whole board is routed: the nets are routed in this many stages, shortest first, and after each the parts no copper has come to yet are placed again on the GPU, around the copper that stands; then the whole board is routed anew on the placement that came of it. 3 is a start, 0: not done. Undo takes the parts back with the copper.">Stages, parts placed again <input id="r_stages" type="number" step="1" min="0" max="64" value="0"></label>
+    <label class="fluvaonly apponly stagedonly" title="The nets' charge when the parts are placed again between the stages, as Net charge of Place: 3,1,30 is the long reach that was measured. Empty: no charge.">Their net charge <input id="r_charge" type="text" placeholder="e.g. 3,1,30" spellcheck="false" autocomplete="off"></label>
+    <label class="fluvaonly apponly stagedonly" title="Parts placed again between the stages may stand at any angle: how far one turns for each mm the search would move it, as Turning of Place (5 turns gently). 0: quarter turns only.">Their turning °/mm <input id="r_aturn" type="number" step="1" min="0" max="90" value="0"></label>
+    <label>Grid mm <select id="r_grid"><option>0.2</option><option selected>0.1</option><option>0.05</option></select></label>
+    <div class="hint" id="r_mem"></div>
+    <div id="r_layers"></div>
+    <label>Direction rule <small id="r_dir_v"></small><input id="r_dir" type="range" min="0" max="3" step="0.1" value="1" style="grid-column:1/3"></label>
+    <label>Via cost mm <input id="r_via" type="number" step="0.5" min="0" value="2"></label>
+    <label>Rounds at most <input id="r_iter" type="number" step="1" min="1" value="40"></label>
+    <label>Patience <input id="r_patience" type="number" step="1" min="1" value="6"></label>
+    <label title="Parts with pads closer together than this get a via next to every pin before routing, set so that no via stands in the way of the pin beside it. 0 turns it off.">Escape vias, pitch up to <input id="r_fanout" type="number" step="0.05" min="0" value="0.8"> mm</label>
+    <label class="check"><input id="r_planes" type="checkbox" checked><span>plane nets only get vias</span></label>
+    <label class="check"><input id="r_blind" type="checkbox"><span title="A via joins only the layers between the two it connects, and the escape of a ball under a dense part goes only as deep as its ring needs. The fab builds such a board in several pressings, at a price.">blind and buried vias</span></label>
+    <label class="check"><input id="r_live" type="checkbox" checked><span title="Every net is drawn the moment it is laid, taken up or laid anew, at the speed the router works. Unticked, the picture changes once a round.">show every track as it is laid</span></label>
+    <div class="row"><button id="route" class="go" disabled title="Routes what is open and keeps the rest; on a board without tracks, everything. Cmd-R or Ctrl-R.">Route</button><button id="route_anew" disabled title="Takes every track up and routes the whole board from bare pads.">Route anew</button></div>
+    <div class="hint">Click a track to pick its net: it lights up along its whole length. <b>Backspace</b> takes it up, to make room; <b>Cmd-R</b> (or Ctrl-R) routes what is open again.</div>
+  </div></section>
+
+  <section><h2><i>5</i>Optimise</h2><div>
+    <label>Passes <input id="o_passes" type="number" step="1" min="1" value="3"></label>
+    <label>Via cost mm <input id="o_via" type="number" step="0.5" min="0" value="6"></label>
+    <label>Direction rule <input id="o_dir" type="number" step="0.1" min="0" value="0.1"></label>
+    <label class="check"><input id="o_centre" type="checkbox" checked><span title="Last of all, every stretch of track that has copper or the board's edge on both sides is slid to the middle between them. The search works on a grid and takes the first shortest way: between two pads that is as often beside one as in the middle.">tracks to the middle of their gaps</span></label>
+    <div class="row"><button id="optimize" class="go" disabled>Optimise</button></div>
+    <div class="hint">Re-routes net after net around the others: shorter tracks, fewer vias. Then pulls the copper tight where it lies: detours cut short, corners of 90 degrees and sharper eased, tracks out of the middle of their pads along the pad's length. On a board routed elsewhere, the second part only.</div>
+    <label title="How far a bump of a meander may stand out from its track." style="margin-top:8px">Meander up to mm <input id="t_amp" type="number" step="0.1" min="0.2" value="1"></label>
+    <div class="row"><button id="tune" disabled title="Where a net class asks for lengths to agree (the two tracks of a pair, a bundle), the shorter tracks are folded into meanders until they do. Only where everything keeps its clearance.">Match lengths</button></div>
+  </div></section>
+  <section><h2><i>6</i>Names</h2><div>
+    <label title="Height of a capital letter where there is room for it.">Text mm <input id="s_height" type="number" step="0.1" min="0.4" value="1"></label>
+    <label title="No name is printed smaller than this. Below about 0.8 mm the print of most fabs blurs.">Smallest mm <input id="s_min" type="number" step="0.1" min="0.4" value="0.8"></label>
+    <label title="Ink keeps this far from every pad.">Off pads mm <input id="s_gap" type="number" step="0.05" min="0" value="0.15"></label>
+    <label title="A name with no room beside its part may stand this far off, joined to the part by a line. 0: no such names.">Line up to mm <input id="s_leader" type="number" step="0.5" min="0" value="5"></label>
+    <label class="check"><input id="s_vias" type="checkbox" checked><span title="Vias covered by solder mask take ink like the rest of the board. Where the board leaves its vias open, ink stays off them whatever is ticked here.">print over covered vias</span></label>
+    <label class="check"><input id="s_matrix" type="checkbox" checked><span title="Parts in a crowd that get no name of their own are named in a framed table beside the crowd, the names laid out as the parts stand.">tables beside crowded spots</span></label>
+    <div class="row"><button id="silk" class="go" disabled>Place names</button><button id="silk_off" disabled title="Takes every line, shape and text off the silkscreen, of the parts and of the board. A part's name stays in its footprint, hidden: Place names puts it back. Undo brings it all back.">Silkscreen off</button></div>
+    <div class="hint">Every part’s name goes beside it where there is room: above or below first, then at a side. Where there is none a neighbour’s name moves over, the name stands off with a line, or a crowd gets a table. What still finds no room gets no name. Two sizes only, and nothing on pads, on other ink or under a part.</div>
+  </div></section>
+  <section><h2><i>7</i>Marks</h2><div>
+    <div class="kv" id="k_info"><span>—</span><span></span></div>
+    <label style="margin-top:8px" title="The name printed on the board, with its revision after it. Short is good: it has to fit, and people say it aloud.">Name <input id="k_name" type="text" maxlength="24"></label>
+    <label title="The name and revision again as a code a camera reads: a phone, or the camera over a test bench. A Data Matrix holds the same in less room; a QR code is read by every phone as it comes.">Code <select id="k_code"><option value="qr">QR code</option><option value="dm">Data Matrix</option><option value="none">none</option></select></label>
+    <label title="Side of one square of the code. 0.5 mm prints well at any fab; smaller saves room and asks more of the print and of the camera.">Square mm <input id="k_module" type="number" step="0.05" min="0.2" max="2" value="0.5"></label>
+    <label title="A frame kept free of parts and ink for a sticker put on after assembly: what was fitted, and the serial number. Width x height of the sticker in mm; empty for none.">Sticker mm <input id="k_label" type="text" placeholder="37x8.5"></label>
+    <label title="A drawing of one colour from an SVG file, made this wide. Letters in the file must have been turned into paths.">Logo mm wide <span style="display:flex;gap:6px"><input id="k_logo_w" type="number" step="1" min="2" value="10" style="flex:1;min-width:0"><button id="k_logo" title="Choose the SVG file">File…</button></span></label>
+    <label title="Where marks that have no spot yet go. Marks that stand already stay where they are.">Side <select id="k_side"><option value="">either</option><option value="front">front</option><option value="back">back</option></select></label>
+    <label class="check"><input id="k_again" type="checkbox"><span title="Otherwise a mark that is on the board stays where it stands, also after you moved it in KiCad, and only what it says is drawn anew.">find new spots for all of them</span></label>
+    <div class="row"><button id="mark" class="go" disabled>Mark the board</button></div>
+    <div class="hint">A board says what it is: its name and revision in letters, and the same as a code. Each mark gets a clear spot near the edge, off pads, parts and other ink; where the parts’ names leave none, the names move.</div>
+  </div></section>
+  <section><h2><i>8</i>Manufacture</h2><div>
+    <div class="hint">Gerbers and drill files in a zip, bill of materials and placement list for JLCPCB. <b>Make fab files</b> writes them into the <b>fab</b> folder for a trial run: the boards say so (r4-x). <b>Release</b> gives the board its next revision, prints it on the board, and keeps the files that were made from it with a tag of that name in the project.</div>
+    <div class="kv" id="rev_info"><span>—</span><span></span></div>
+    <div class="row"><button id="fab" disabled>Make fab files</button><button id="release" disabled>Release…</button></div>
+    <div class="row"><select id="proof_paper" title="The sheet the proof is laid out for."><option value="a4">A4</option><option value="a3">A3</option></select><button id="proof" disabled style="flex:1" title="The board on paper at its true size: where the parts stand, what is printed on each face and every copper layer, side by side. A PDF, opened to be printed: at 100 %, not fitted to the page. Each page has a ruler to check.">Proof on paper</button></div>
+  </div></section>
+  <div class="row"><button id="stop" class="stop" disabled>Stop</button></div>
+</aside>
+
+<main>
+  <canvas id="view"></canvas>
+  <canvas id="gview" style="position:absolute;inset:0;width:100%;height:100%;display:none;z-index:2;background:#0b0e14"></canvas>
+  <div id="panels"></div>
+  <div id="drop"><div><b>Open a KiCad board or schematic</b>Drop a .kicad_pcb or .kicad_sch file here or use “Open…”.<br>A schematic without a board gets one made from it. An Eagle board (.brd) is converted to KiCad.
+    <div class="hint" style="margin-top:10px">A project from outside your workspace is copied into it first, as a git repository of its own.<br>The folder it comes from is read and never changed.</div>
+    <div id="projbox" style="display:none"><table><thead><tr><th>project</th><th>branch</th><th>last result</th></tr></thead><tbody id="projlist"></tbody></table></div>
+    <div class="hint" id="ws_root"></div>
+  </div></div>
+  <div class="bar">
+    <div class="seg"><button data-mode="real" class="on">Realistic</button><button data-mode="layers">Layers</button><button data-mode="flat">2D</button></div>
+    <div class="seg" id="layerbtns"></div>
+    <div class="seg"><button id="t_parts" class="on">Parts</button><button id="t_labels" class="on">Labels</button><button id="t_nets" class="on" title="The name of its net on every track long enough to carry it">Net names</button><button id="t_classes" class="on" title="Net classes and component classes in their colours: a rim around the copper of a net, a tile under a part. A class of the same name wears the same colour on both.">Classes</button><button id="t_air" class="on">Missing links</button></div>
+    <div class="seg"><button id="t_flip">Flip</button><button id="t_fit">Fit</button></div>
+    <div class="seg"><button id="t_track" title="Draw copper by hand (X): click on copper to start a track of its net, V for a via, a click on the same net ends it; Delete over a track or via takes it up">Track</button></div>
+    <select id="t_mask" title="Solder mask"><option>green</option><option>black</option><option>blue</option><option>red</option><option>purple</option><option>white</option></select>
+    <div class="seg" id="legend" style="display:none"></div>
+  </div>
+  <div class="find" id="find" style="display:none"><input id="find_q" placeholder="R5, 10k, gnd · U1.12 a pin · >D1 what it is wired to" spellcheck="false" autocomplete="off"><span id="find_n"></span></div>
+  <div class="status" id="status"></div>
+</main>
+
+<aside class="right">
+  <section style="margin-top:0"><h2>Run</h2><div>
+    <canvas id="chart" width="640" height="300"></canvas>
+    <div class="big" id="big"></div>
+    <div class="hint" id="mem" title="What PCBCraft holds in memory: now, and the most since it started. Routing keeps a grid over every layer of the board; on a large board at a fine grid that is gigabytes. Beyond what the machine has, the system swaps and slows."></div>
+    <ul class="warn" id="warn"></ul>
+  </div></section>
+  <section id="branchbox" style="display:none"><h2>Branches</h2><div>
+    <table><thead><tr><th>branch</th><th>open</th><th>mm</th><th>board mm</th><th></th></tr></thead><tbody id="branches"></tbody></table>
+    <div class="row"><input id="br_name" placeholder="name of a new branch" spellcheck="false" autocapitalize="off"><button id="br_new" style="flex:0 0 auto">Branch off</button></div>
+    <div class="hint">A branch is another take on this board with a history of its own: another layout, another outline. “Branch off” starts one from the board as it stands here. Click another branch to open it: this one is kept as it is.</div>
+  </div></section>
+  <section id="alikebox" style="display:none"><h2>Like this</h2><div>
+    <div id="alike"></div>
+    <div class="alrow"><button id="al_yes" title="Put every one right like your drawing">✓ all</button><button id="al_no" title="None of them: noted, not offered again">✗ all</button></div>
+    <input id="al_said" placeholder="What you meant (optional): the assistant and the habit read it">
+    <div class="alrow"><input id="al_name" placeholder="Name, to make it a habit"><select id="al_scope"><option value="board">this board</option><option value="project">this project</option><option value="all">all projects</option></select><button id="al_habit" title="A finishing pass that puts such spots right after a later routing">Habit</button></div>
+    <div class="hint">Spots of the board that look like what you just drew, by their pictures. ✓ hands one to your assistant to be put right the same way; ✗ says it is not one, and it is kept as a lesson.</div>
+  </div></section>
+  <section id="habitbox" style="display:none"><h2>Habits</h2><div>
+    <div id="habits"></div>
+    <div class="hint">A habit is the way you want something done, learned from a change you made by hand. Place, Route and Place names follow the ones that are ticked: untick one and run again to see the difference.</div>
+  </div></section>
+  <section><h2>Restore points</h2><div class="points">
+    <table><thead><tr><th>#</th><th>stage</th><th>open</th><th>err</th><th>mm</th><th>vias</th><th>s</th><th></th></tr></thead><tbody id="points"></tbody></table>
+    <div class="hint">Every finished stage is a commit in the board’s git repository. “Back” brings a point’s board file back.</div>
+    <div class="row"><button id="start_over" disabled title="The board, project and rules as they were when the project was taken into the workspace, and no restore points. The git history keeps them all.">Start over</button><button id="reset" disabled title="Bring this branch in line with its remote repository: the restore points and other work not on the remote go, the board as the remote has it. The history as it was is kept in a bundle first.">Reset…</button><button id="remove_project" disabled title="Take the whole project out of the workspace, into the waste basket, from where it can be taken back.">Remove project…</button></div>
+  </div></section>
+</aside>
+<div id="outside"><div>
+  <h3 id="out_title">The board was changed outside PCBCraft</h3>
+  <ul id="out_lines"></ul>
+  <div class="hint" id="out_note"></div>
+  <label class="check" id="out_lock_row"><input id="out_lock" type="checkbox" checked><span>lock the parts that were moved, so that placing again leaves them where you put them</span></label>
+  <div id="out_habit" style="display:none">
+    <label>Name of the habit <input id="out_name" placeholder="a few words: what it is about" spellcheck="false"></label>
+    <label>It holds for <select id="out_scope"><option value="board">this board only</option><option value="project">every board of this project</option><option value="all">every project of the workspace</option></select></label>
+    <label>What you meant (in your own words, any language)<textarea id="out_said" placeholder="for example: a decoupling capacitor belongs right next to the pin it serves"></textarea></label>
+    <div class="hint" id="out_how"></div>
+  </div>
+  <div class="row"><button id="out_back" title="The board goes back to what PCBCraft made. What you changed is kept as a restore point and can be brought back.">Put the board back</button><button id="out_later" title="Nothing is decided now. The board on the screen stays as it is; the file keeps what you changed until PCBCraft writes it again.">Later</button><button id="out_take" title="The board as you left it is the board from now on, and a restore point.">Take the changes</button><button id="out_teach" class="go" title="The changes are taken, and what they show becomes a habit: the way such things are done from now on. A habit can be switched off and on.">Make a habit of it…</button></div>
+</div></div>
+<div id="ask"><div><p id="ask_text"></p><div class="row"><button id="ask_no">Cancel</button><button id="ask_yes" class="go">OK</button></div></div></div>
+<script src="./gplace.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

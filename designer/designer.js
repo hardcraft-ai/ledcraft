@@ -97,7 +97,7 @@ function drawPlan() {
   g.fillText(`${(b.x1 - b.x0).toFixed(0)} cm`, X((b.x0 + b.x1) / 2), Y(b.y0) + 20);
   g.save(); g.translate(X(b.x0) - 14, Y((b.y0 + b.y1) / 2)); g.rotate(-Math.PI / 2); g.fillText(`${(b.y1 - b.y0).toFixed(0)} cm`, 0, 0); g.restore();
   if ($('leds').checked) {
-    d.clusters.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), Math.max(9, k * d.lamp.emitter_pitch * 2.4), 0, 7); g.fillStyle = '#f4eddc55'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.stroke(); });
+    if (!d.tile) d.clusters.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), Math.max(9, k * d.lamp.emitter_pitch * 2.4), 0, 7); g.fillStyle = '#f4eddc55'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.stroke(); });
     const r = Math.max(2.2, k * Math.min(0.42, d.lamp.emitter_pitch * 0.45));
     for (const q of d.leds) {
       const e = d.set[q.channel];
@@ -105,6 +105,7 @@ function drawPlan() {
       if (r > 5.5) { g.fillStyle = /white/i.test(e.name) ? '#222' : '#fff'; g.font = `700 ${r * 1.2}px system-ui`; g.textBaseline = 'middle'; g.fillText(e.mark, X(q.x), Y(q.y) + 0.5); g.textBaseline = 'alphabetic'; }
     }
   }
+  if ($('leds').checked && d.tile) { g.font = '700 12px system-ui'; g.fillStyle = '#f4eddc'; g.textAlign = 'left'; const t = d.tile; d.clusters.forEach(([x, y], i) => { const w = k * t.half / 10, h = k * t.tall / 10; g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.strokeRect(X(x) - w, Y(y) - h, 2 * w, 2 * h); g.fillText(i + 1, X(x) - w + 4, Y(y) - h + 13); }); }
   if (input.tank?.outline) d.tank.outline.forEach(([x, y]) => { g.fillStyle = '#f4eddc'; g.strokeStyle = '#176f41'; g.lineWidth = 2; g.fillRect(X(x) - 6, Y(y) - 6, 12, 12); g.strokeRect(X(x) - 6, Y(y) - 6, 12, 12); });
   $('depthout').textContent = `${showDepth} cm`;
   const mean = par.reduce((a, b) => a + b, 0) / par.length;
@@ -217,13 +218,13 @@ function drawSpec() {
   hover(f, x => { const i = Math.max(0, Math.min(30, Math.round((x - 400) / 10))); return `${E.NM[i]} nm\nsurface ${(100 * a[i] / most).toFixed(0)} %\nbottom ${(100 * b[i] / most).toFixed(0)} %`; });
 }
 function words() {
-  const facts = [['LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
-    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat to carry away, all full', `${d.watts.heat.toFixed(0)} W`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
+  const w = d.watts.sink, facts = [[d.tile ? 'LEDs on boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
+    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`], ['LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => [Object.assign(document.createElement('dt'), { textContent: a }), Object.assign(document.createElement('dd'), { textContent: b })]));
   const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];
   $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
-  const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
-  $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(`${s.mA}`)); return tr; }));
+  const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
+  $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(d.tile ? s.clusters.join(' → ') : `${s.mA}`)); return tr; }));
   $('commands').textContent = E.commands(d).join('\n');
 }
 function drawNow() {
@@ -312,7 +313,7 @@ tank.onkeydown = e => { const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], 
 
 // ---- the circuit board: placed here, routed by PCBCraft's engine in a worker, drawn as it goes
 
-let made = null, worker = null, look = null;           // made: { files, scene, of: the design it is from, own: came from a file }
+let made = null, worker = null, at = 0;                // made: { files, list: [{ title, path, scene, metrics, what }], of: the design it is from }
 const isFor = () => JSON.stringify({ ...input, name: d.name });
 const ask = (req, tell) => new Promise((ok, no) => {
   worker ??= new Worker(new URL('router.js', import.meta.url), { type: 'module' });
@@ -321,102 +322,75 @@ const ask = (req, tell) => new Promise((ok, no) => {
   worker.stop = () => { worker.terminate(); worker = null; no(Error('Stopped.')); };
   worker.postMessage(req);
 });
+// PCBCraft's own view, in a frame: loaded when the first board is there to be seen
+let viewer = null;
+function look(m) {
+  viewer ??= new Promise(ok => {
+    addEventListener('message', function ready(e) { if (e.source === $('pcb').contentWindow && e.data?.type === 'ready') { removeEventListener('message', ready); ok($('pcb').contentWindow); } });
+    $('pcb').src = new URL('viewer/board.html', import.meta.url);
+  });
+  $('pcb').hidden = false;
+  return viewer.then(w => w.postMessage(m, '*'));
+}
+// The view's parts with the 3D models their footprints name, from the files beside the board
+function dressed(scene, text, files, folder) {
+  const models = {}, of = new Map();
+  for (const t of text.split(/\(footprint\s/).slice(1)) { const ref = t.match(/\(property\s+"Reference"\s+"([^"]*)"/), m = t.match(/\(model\s+"\$\{KIPRJMOD\}\/([^"]+)"/), wrl = m && files[folder + m[1]]; if (ref && wrl) { of.set(ref[1], m[1]); models[m[1]] = wrl; } }
+  for (const p of scene.parts) if (of.has(p.ref)) p.model = { path: of.get(p.ref), offset: [0, 0, 0], scale: [1, 1, 1], rotate: [0, 0, 0] };
+  return { scene, models };
+}
 const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 'too close'], [m.edge, 'at the edge'], [m.courtyard, 'parts on each other'], [m.keepout, 'in a kept-out area']].filter(q => q[0]).map(q => q.join(' ')).join(', ');
 function stale() {
+  const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
   document.querySelector('[data-get=board]').disabled = !made;
-  $('again').hidden = !made || !!worker?.busy; $('make').textContent = worker?.busy ? 'Stop' : made ? 'Make it new from the design' : 'Make the board';
-  if (made && !worker?.busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this board was made.' : fault(made.metrics) ? `✕ Not ready: ${fault(made.metrics)}` : `✓ All connected, ${made.metrics.vias} vias. Not built or tested by anyone yet.`;
-}
-async function route(name, text, project, done) {
-  $('pcb').hidden = false;
-  const start = performance.now(), first = await ask({ op: 'view', board: text }), nets = new Map(), s = first.scene, keep = look; let drawn = 0;
-  worker.busy = true; made = null; stale(); look = keep && keep.size === s.bbox.join() ? keep : null;
-  for (const t of s.tracks) { if (!nets.has(t[6])) nets.set(t[6], [[], []]); nets.get(t[6])[0].push(t); }
-  for (const v of s.vias) { if (!nets.has(v[4])) nets.set(v[4], [[], []]); nets.get(v[4])[1].push(v); }
-  const show = () => { drawn = 0; if (worker?.busy) drawBoard({ ...s, tracks: [...nets.values()].flatMap(n => n[0]), vias: [...nets.values()].flatMap(n => n[1]) }); };
-  show();
-  try {
-    const a = await ask(routing(text, project, true), p => {
-      for (const [n, t, v] of p.live || []) nets.set(n, [t, v]);
-      if (p.missing !== undefined) $('boardnow').textContent = `Routing: ${p.missing} left, ${((performance.now() - start) / 1000).toFixed(0)} s`;
-      drawn ||= requestAnimationFrame(show);
-    });
-    made = { ...done(a.board), scene: a.scene, metrics: a.metrics };
-  } finally { if (worker) worker.busy = false; stale(); }
-  drawBoard(made.scene); stale();
+  $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile ? 'Make the boards' : 'Make the board';
+  if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : '✓ All connected. Not built or tested by anyone yet.';
+  $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
 }
 const words2 = notes => $('boardnotes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
 const size = s => `${Math.round(s.bbox[2] - s.bbox[0])} × ${Math.round(s.bbox[3] - s.bbox[1])} mm`;
+function showBoard(after) {
+  const b = made.list[at = Math.min(at, made.list.length - 1)], folder = b.path.slice(0, b.path.lastIndexOf('/') + 1);
+  $('boardwhat').textContent = b.what || `${size(b.scene)}, ${b.scene.parts.length} parts`;
+  look({ type: 'board', ...dressed(b.scene, made.files[b.path], made.files, folder), say: `${b.title}: ${b.metrics.vias} vias`, after, fresh: !after });
+}
+// Routes one board's text and shows it as it goes
+async function route(title, text, project) {
+  const start = performance.now(), first = await ask({ op: 'view', board: text });
+  look({ type: 'board', scene: first.scene, say: title, fresh: true }); look({ type: 'route_start' });
+  worker.busy = true; stale();
+  const a = await ask(routing(text, project, true), p => {
+    if (p.live?.length) look({ type: 'live', live: p.live });
+    if (p.missing !== undefined) $('boardnow').textContent = `${title}: routing, ${p.missing} left, ${((performance.now() - start) / 1000).toFixed(0)} s`;
+  });
+  return a;
+}
 $('make').onclick = async () => {
   if (worker?.busy) { worker.stop(); made = null; $('boardnow').textContent = 'Stopped.'; return; }
-  const before = made;
+  const before = made; let next = null;
   try {
     let said = [];
-    if (d.drive.driver !== 'pwm') { put('drive.driver', 'pwm'); update(); said = [{ level: 'look', text: 'The driver was changed to the PWM kind: this board carries those modules.' }]; }
+    if (d.drive.driver !== 'pwm') { put('drive.driver', 'pwm'); update(); said = [{ level: 'look', text: 'The driver was changed to the PWM kind: the board carries those modules.' }]; }
     $('boardnow').textContent = 'Placing the parts…'; await new Promise(r => setTimeout(r, 30));
-    const b = B.board(d), n = K.slug(d.name), of = isFor(), from = structuredClone({ ...input, name: d.name }), design = d;
-    words2([...said, ...b.notes]);
-    await route(n, B.pcb(design, b, n, from), B.project(b, n), text => ({ files: K.boardFiles(design, b, from, text), of }));
-    $('boardwhat').textContent = `${size(made.scene)}, ${b.parts.length} parts, up to ${b.amps.toFixed(1)} A at ${design.drive.supply} V`;
-  } catch (e) { made ??= before && e.message !== 'Stopped.' ? before : null; stale(); if (!made) $('boardnow').textContent = e.message; }
+    const design = d, from = structuredClone({ ...input, name: d.name }), of = isFor(), list = B.boards(design), done = [];
+    words2([...said, ...list.flatMap(b => b.notes)]); made = null;
+    for (const b of list) { const n = K.boardName(design, b); done.push(await route(b.title, B.pcb(design, b, n, from), B.project(b, n))); }
+    next = { of, files: K.boardFiles(design, list, from, done.map(a => a.board)), list: list.map((b, i) => ({ title: b.pieces > 1 ? `${b.title}, ${b.pieces} alike` : b.title, path: (b.id ? b.id + '/' : '') + K.boardName(design, b) + '.kicad_pcb', scene: done[i].scene, metrics: done[i].metrics,
+      what: `${b.w} × ${b.h} mm, ${b.copper === 1 ? 'one layer on aluminium' : b.metal ? 'two layers on aluminium' : 'two layers of FR-4'}, ${b.parts.length} parts${b.amps ? `, up to ${b.amps.toFixed(1)} A at ${design.drive.supply} V` : ''}` })) };
+  } catch (e) { made = before && e.message !== 'Stopped.' ? before : null; if (worker) worker.busy = false; stale(); $('boardnow').textContent = e.message; return; }
+  worker.busy = false; made = next; at = 0; stale(); showBoard(made.list.length === 1);
 };
-$('again').onclick = async () => {                      // the parts stay where they are, moved by hand perhaps
-  const was = made, pcb = Object.keys(was.files).find(f => f.endsWith('.kicad_pcb')), pro = Object.keys(was.files).find(f => f.endsWith('.kicad_pro'));
-  try { await route(pcb, was.files[pcb], pro && was.files[pro], text => ({ files: { ...was.files, [pcb]: text }, of: was.of })); } catch (e) { made = was; drawBoard(made.scene); stale(); $('boardnow').textContent = e.message; }
+$('again').onclick = async () => {                      // the parts of the board shown stay where they are, moved by hand perhaps
+  const was = made, b = was.list[at], pro = was.files[b.path.replace(/pcb$/, 'pro')];
+  try { const a = await route(b.title, was.files[b.path], pro); made = { ...was, files: { ...was.files, [b.path]: a.board }, list: was.list.map(q => q === b ? { ...b, scene: a.scene, metrics: a.metrics } : q) }; worker.busy = false; stale(); showBoard(true); } catch (e) { made = was; if (worker) worker.busy = false; stale(); showBoard(); $('boardnow').textContent = e.message; }
 };
-async function showBoard(files) {
-  const pcb = Object.keys(files).find(f => f.endsWith('.kicad_pcb'));
+async function openBoards(files) {
   if (worker?.busy) worker.stop();
-  $('pcb').hidden = false; words2([]);
-  const a = await ask({ op: 'view', board: files[pcb] });
-  made = { files, scene: a.scene, metrics: a.metrics, of: isFor() }; look = null;
-  $('boardwhat').textContent = `${size(a.scene)}, ${a.scene.parts.length} parts, from your file`;
-  drawBoard(a.scene); stale();
-}
-let shown = null;
-function drawBoard(s = shown) {
-  if (!s || $('pcb').hidden) return;
-  shown = s;
-  const [g, w, h] = canvas($('pcb')), [x0, y0, x1, y1] = s.bbox, fit = 0.93 * Math.min(w / (x1 - x0), h / (y1 - y0));
-  look ??= { size: s.bbox.join(), k: fit, x: (w - fit * (x0 + x1)) / 2, y: (h - fit * (y0 + y1)) / 2 }; look.least = fit * 0.7;
-  const { k, x, y } = look, px = v => Math.max(v, 0.6 / k), top = $('upper').checked, low = $('lower').checked;
-  g.save(); g.translate(x, y); g.scale(k, k); g.lineCap = g.lineJoin = 'round';
-  // the outline's pieces, end to end
-  const left = s.edges.map(e => e.slice()), at = left.shift(); g.beginPath();
-  if (at) { g.moveTo(at[0], at[1]); g.lineTo(at[2], at[3]); let p = [at[2], at[3]]; while (left.length) { const i = left.findIndex(e => Math.hypot(e[0] - p[0], e[1] - p[1]) < 0.05 || Math.hypot(e[2] - p[0], e[3] - p[1]) < 0.05); if (i < 0) break; const e = left.splice(i, 1)[0]; p = Math.hypot(e[0] - p[0], e[1] - p[1]) < 0.05 ? [e[2], e[3]] : [e[0], e[1]]; g.lineTo(...p); } }
-  g.closePath(); g.fillStyle = '#fbf7ec'; g.fill(); g.lineWidth = px(0.4); g.strokeStyle = '#2a241b'; g.stroke();
-  for (const [layer, colour, on] of [[1, '#2a78aa99', low], [0, '#b5532acc', top]]) if (on) { g.strokeStyle = colour; for (const t of s.tracks) if (t[5] === layer) { g.lineWidth = px(t[4]); g.beginPath(); g.moveTo(t[0], t[1]); g.lineTo(t[2], t[3]); g.stroke(); } }
-  for (const v of s.vias) { g.beginPath(); g.arc(v[0], v[1], v[2] / 2, 0, 7); g.fillStyle = '#6a6050'; g.fill(); }
-  if (top) for (const p of s.parts) {
-    g.save(); g.translate(p.x, p.y); g.rotate(-p.rot * Math.PI / 180);
-    const led = p.footprint.endsWith('LED_3535') && Object.values(d.set).find(e => e.name === p.value);
-    for (const q of p.pads) { if (q[7] === 2) { g.beginPath(); g.arc(q[0], q[1], q[2], 0, 7); g.fillStyle = '#eae1cd'; g.fill(); g.lineWidth = px(0.2); g.strokeStyle = '#2a241b'; g.stroke(); } else { g.save(); g.translate(q[0], q[1]); g.rotate(-q[5] * Math.PI / 180); g.fillStyle = '#8d6b2c'; g.fillRect(-q[2], -q[3], 2 * q[2], 2 * q[3]); g.restore(); } }
-    if (led) { g.fillStyle = led.colour; g.beginPath(); g.arc(0, 0, 1.75, 0, 7); g.fill(); }
-    else if (!/hole/i.test(p.footprint)) { const pico = /Pico/.test(p.footprint), b = pico ? [-10.5, -1.4, 10.5, 49.6] : p.body, inset = pico ? 0 : 0.6; g.fillStyle = pico ? '#176f4155' : '#2a241b22'; g.strokeStyle = '#2a241b'; g.lineWidth = px(0.2); g.beginPath(); g.rect(b[0] + inset, b[1] + inset, b[2] - b[0] - 2 * inset, b[3] - b[1] - 2 * inset); g.fill(); g.stroke(); }
-    g.restore();
-  }
-  g.restore();
-  if (top) { g.fillStyle = '#2a241b'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const p of s.parts) { const b = p.body, across = Math.min(b[2] - b[0], b[3] - b[1]) * k; if (across < 13 || /hole/i.test(p.footprint)) continue; const c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], a = p.rot * Math.PI / 180, X = x + k * (p.x + c[0] * Math.cos(a) + c[1] * Math.sin(a)), Y = y + k * (p.y + c[1] * Math.cos(a) - c[0] * Math.sin(a)); g.font = `600 ${Math.min(14, across / 2.2)}px system-ui`; g.fillText(p.ref, X, Y); } g.textAlign = 'start'; g.textBaseline = 'alphabetic'; }
-}
-$('upper').onchange = $('lower').onchange = () => drawBoard();
-{
-  const el = $('pcb'), fingers = new Map(); let gap = 0;
-  const zoom = (f, x, y) => { if (!look) return; f = Math.max(look.least / look.k, Math.min(60 / look.k, f)); look.x = x - (x - look.x) * f; look.y = y - (y - look.y) * f; look.k *= f; requestAnimationFrame(() => drawBoard()); };
-  const near = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  // the wheel turns the page until the board has been taken hold of, so that it does not catch a passing scroll
-  el.tabIndex = 0;
-  el.addEventListener('wheel', e => { if (document.activeElement !== el && !e.ctrlKey) return; e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0015), ...near(e)); }, { passive: false });
-  el.onpointerdown = e => { fingers.set(e.pointerId, near(e)); el.setPointerCapture(e.pointerId); gap = 0; };
-  el.onpointermove = e => {
-    const was = fingers.get(e.pointerId), now = near(e);
-    if (!was || !look) return;
-    fingers.set(e.pointerId, now);
-    if (fingers.size === 2) { const [a, b] = [...fingers.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(l / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = l; return; }
-    look.x += now[0] - was[0]; look.y += now[1] - was[1]; requestAnimationFrame(() => drawBoard());
-  };
-  el.onpointerup = el.onpointercancel = e => { fingers.delete(e.pointerId); gap = 0; };
-  el.ondblclick = () => { look = null; drawBoard(); };
-  el.onkeydown = e => { const f = { '+': 1.25, '=': 1.25, '-': 0.8 }[e.key]; if (f) zoom(f, el.clientWidth / 2, el.clientHeight / 2); if (e.key === '0') { look = null; drawBoard(); } };
+  words2([]);
+  const list = [];
+  for (const path of Object.keys(files).filter(f => f.endsWith('.kicad_pcb')).sort()) { const a = await ask({ op: 'view', board: files[path] }); list.push({ title: path.startsWith('leds/') ? 'LED board' : path.startsWith('control/') ? 'Controller' : 'The lamp', path, scene: a.scene, metrics: a.metrics }); }
+  made = { files, list, of: isFor() }; at = 0;
+  stale(); showBoard();
 }
 
 // ---- files
@@ -438,8 +412,8 @@ async function bring(f) {                               // a ZIP, a design or a 
   try {
     const got = await K.open(f.name, new Uint8Array(await f.arrayBuffer()));
     take(got.design);
-    if (got.board) await showBoard(got.board);
-    $('took').textContent = `Opened ${f.name}: ${got.board ? 'the design and its board' : 'the design'}.`;
+    if (got.board) await openBoards(got.board);
+    $('took').textContent = `Opened ${f.name}: ${got.board ? `the design and its board${made.list.length > 1 ? 's' : ''}` : 'the design'}.`;
   } catch (e) { $('took').textContent = e instanceof SyntaxError ? 'That file is broken.' : e.message; }
 }
 addEventListener('dragover', e => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
@@ -451,5 +425,5 @@ $('preset').append(...Object.entries(PRESETS).map(([k, p]) => new Option(p.name,
 $('driver').append(...Object.entries(DRIVERS).map(([k, p]) => new Option(p.name, k)));
 const start = () => { try { if (location.hash.length > 1) take(unpack(location.hash.slice(1))); } catch { /* not ours */ } if (!d) { input = {}; update(true); } };
 addEventListener('hashchange', start);
-new ResizeObserver(() => { if (d) draw(); look = null; drawBoard(); }).observe($('views'));
+new ResizeObserver(() => { if (d) draw(); }).observe($('views'));
 start();

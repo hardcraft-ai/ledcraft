@@ -44,39 +44,79 @@ export async function unzip(b, wanted = () => true) {
 export const slug = t => String(t || 'my-lamp').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-lamp';
 export const designFile = input => JSON.stringify({ name: 'my-lamp', ...input }, null, 2) + '\n';
 export const stringsCsv = d => ['string,channel,emitter,leds,volts,mA', ...d.strings.map(s => `${s.id},${d.channels.indexOf(s.channel) + 1},${s.channel},${s.leds},${s.volts.toFixed(1)},${s.mA}`)].join('\n') + '\n';
-export function boardFiles(d, b, input, routed) {
-  const n = slug(d.name);
-  return { [`${n}.kicad_pcb`]: routed, [`${n}.kicad_pro`]: B.project(b, n), [`${n}.kicad_sch`]: B.schematic(d, b, n), ...B.libraries(d, b, n), 'pcbcraft-notes.md': notes(n, b), 'parts.csv': B.bom(d, b), 'README.md': `# The board of ${n}
+// One board's KiCad project: { file: text }. `whole` is the lamp's name, `n` the board's.
+export const boardName = (d, b) => slug(d.name) + (b.id ? '-' + b.id : '');
+function project(d, b, input, routed) {
+  const n = boardName(d, b), size = `${b.w} × ${b.h} mm`, leds = !d.tile || b.id === 'leds', drivers = b.id !== 'leds';
+  const steps = [`Open \`${n}.kicad_pro\` in KiCad 9 or newer.${b.copper === 2 ? ` In the board editor press **B**: it fills the ground areas, which carry ${b.metal ? 'heat and ' : ''}return current.` : ''} Run the design rule check.`];
+  if (leds) steps.push(`The LEDs' pads are for the common 3535 size: + on one side, − on the other, a heat pad between that has no contact to either.\n   **Hold your LED's data sheet against them**, polarity too.`);
+  steps.push(b.copper === 1 ? `Order it as **aluminium, 1 layer, 1.6 mm, white solder mask**: ${b.pieces} of them for this lamp. Nothing but the F.Cu layer has copper.` : b.metal ? 'Order it as "aluminium, 2 layers", with the metal base **on the bottom side**, not in the middle. Many makers offer only one layer on aluminium: ask first. The vias join the two copper layers and end above the base.' : 'Order it as an ordinary board: **FR-4, 2 layers, 1.6 mm**. One is needed.');
+  if (leds) steps.push(`The parts look down into the water: ${b.copper === 1 ? 'each board' : 'the board'} is the mirror image of the plan from above. "BACK OF THE TANK" is printed on the edge that goes there.`);
+  if (drivers) steps.push('The aerial of the Pico stands out over the edge. Leave metal away from it, the heatsink too.');
+  if (b.copper === 1) steps.push('Screw them to the heatsink with heat paste, M3. Wire them as `wiring.md` beside this folder says.');
+  const supply = b.plug ? `Supply: ${d.drive.supply} to ${B.JACK.most} V DC, either way round, in one of two plugs (5.5 × 2.1 or 5.5 × 2.5 mm); a plug in J1 cuts J2 off. ${b.amps.toFixed(1)} A with all LEDs full at ${d.drive.supply} V: the supply must give that. An old laptop's supply will do if it does.` : `Supply: ${d.drive.supply} V to J1, ${b.amps.toFixed(1)} A with all LEDs full; 5 V, 0.5 A to J2 for the controller. Mind + and −.`;
+  const guard = `F1 is a ${b.rating} A fuse for a short on the board or in the wiring. D6 takes short spikes and C3 the ringing when a live plug goes in${b.plug ? '' : `; with + and − swapped at J1 D6 conducts and blows F1`}. Neither is a cure for a supply of too high a voltage.`;
+  return { [`${n}.kicad_pcb`]: routed, [`${n}.kicad_pro`]: B.project(b, n), [`${n}.kicad_sch`]: B.schematic(d, b, n), ...B.libraries(d, b, n), 'pcbcraft-notes.md': notes(n, b, d), 'parts.csv': B.bom(d, b), 'README.md': `# ${b.id === 'leds' ? `The LED board of ${d.name}, ${b.pieces} alike` : b.id ? `The controller board of ${d.name}` : `The board of ${n}`}
 
-${b.w} × ${b.h} mm, two copper layers on an aluminium base, parts on one side. **Nobody has built or tested it.** Placed by LedCraft, routed by PCBCraft.
+${size}, ${b.copper === 1 ? 'one copper layer on aluminium' : b.metal ? 'two copper layers on an aluminium base, parts on one side' : 'two copper layers on FR-4'}. **Nobody has built or tested it.** Placed by LedCraft, routed by ${b.copper === 1 ? 'LedCraft too' : 'PCBCraft'}.
 
-1. Open \`${n}.kicad_pro\` in KiCad 9 or newer. In the board editor press **B**: it fills the ground areas, which carry heat and return current. Then run the design rule check.
-2. The LEDs' pads are for the common 3535 size: + on one side, − on the other, a heat pad between that has no contact to either.
-   **Hold your LED's data sheet against them**, polarity too.
-3. Order it as "aluminium, 2 layers". Many makers offer only one layer on aluminium: ask first. The vias join the two copper layers and end above the base.
-4. The parts look down into the water: the board is the mirror image of the plan from above. "BACK OF THE TANK" is printed on it.
-5. The aerial of the Pico stands out over the edge. Leave metal away from it, the heatsink too.
+${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}
 
-${b.plug ? `Supply: ${d.drive.supply} to ${B.JACK.most} V DC, either way round, in one of two plugs (5.5 × 2.1 or 5.5 × 2.5 mm); a plug in J1 cuts J2 off. ${b.amps.toFixed(1)} A with all LEDs full at ${d.drive.supply} V: the supply must give that. An old laptop's supply will do if it does.` : `Supply: ${d.drive.supply} V to J1, ${b.amps.toFixed(1)} A with all LEDs full; 5 V, 0.5 A to J2 for the controller. Mind + and −: nothing on the board protects against a wrong way round.`}
+${drivers ? `${supply}\n${guard}\n` : ''}\`parts.csv\` is the parts list${b.pieces > 1 ? ' of one board' : ''}; \`ledcraft.3dshapes\` has simple 3D models of the parts.
 The design is inside the board file: open it on the LedCraft page to go on from it.
 ` };
 }
+// Every board of the lamp; `routed` holds their texts in the same order
+export function boardFiles(d, list, input, routed) {
+  const out = {};
+  list.forEach((b, i) => { for (const [k, v] of Object.entries(project(d, b, input, routed[i]))) out[(b.id ? b.id + '/' : '') + k] = v; });
+  if (d.tile) out['wiring.md'] = wiring(d);
+  return out;
+}
+// Which board's which pad goes where
+function wiring(d) {
+  const n = E.sensors(d), mid = E.bounds(d.tank.outline), far = d.clusters.map((q, i) => [Math.hypot(q[0] - (mid.x0 + mid.x1) / 2, q[1] - (mid.y0 + mid.y1) / 2), i + 1]).sort((a, b) => a[0] - b[0]).slice(0, n).map(q => q[1]).sort((a, b) => a - b);
+  return `# Wiring of ${d.name}
+
+${d.clusters.length} LED boards, all alike, and one controller board. The numbers of the LED boards are the clusters' in \`leds.csv\`; places are from the
+front left corner of the tank, seen from above. The pads' names are printed on the boards.
+
+| LED board | cm from the left | cm from the front |
+|---|---|---|
+${d.clusters.map((q, i) => `| ${i + 1} | ${(q[0] - mid.x0).toFixed(1)} | ${(q[1] - mid.y0).toFixed(1)} |`).join('\n')}
+
+## Strings, ${(d.drive.mA / 1000).toFixed(2)} A each
+
+From the controller's + terminal to the first board's + pad, from its − pad to the next board's + pad, and from the last − pad back to
+the controller's − terminal. Wire of 0.5 mm² or more. **Never two strings side by side on one terminal.**
+
+| Controller | Pads | Through LED boards | LEDs | Volts |
+|---|---|---|---|---|
+${d.strings.map(s => `| ${s.id} | ${s.chain}+ → ${s.chain}− | ${s.clusters.join(' → ')} | ${s.leds} | ${s.volts.toFixed(1)} |`).join('\n')}
+
+## Thermometers
+
+The two T pads of LED board${far.length > 1 ? 's' : ''} ${far.join(', ')} to the controller's pins ${far.map((_, i) => `T${i + 1}`).join(', ')}, in that order and either way round, with thin wires twisted together.
+Without ${n > 1 ? 'all of them' : 'it'} the lamp stays at 20 %.
+`;
+}
 // Notes in the form PCBCraft reads and shows on the board
-const notes = (n, b) => `# Notes on ${n}
+const notes = (n, b, d) => `# Notes on ${n}
 
 Decisions, measurements, open questions and warnings about this board, each tied to the parts, nets or
 places it is about. Kept with \`pcbcraft notes\`; edit by hand too, one list item a note.
 
-${[['decision', '', 'Two copper layers on an aluminium base, parts on one side only: no pin may go through, and nothing goes on the lower side.'],
-  ['decision', '', 'The LEDs stand where the lamp design puts them, as a mirror image of the plan from above. Move them in the design, not here.'],
-  ['warning', '`A1`', 'The aerial of the Pico stands out over the edge: no metal under it or near it.'],
-  ['warning', '', 'Rev A has not been built or tested. The LED pads are the common 3535 size: check polarity and size against the chosen LED.'],
-  ...(b.plug ? [['decision', '`J1` `J2`', 'Two sizes of plug, either way round. The sleeve of J2 goes through the switch of J1, so that two supplies can never meet.']] : [['warning', '`J1` `J2`', 'No protection against a supply connected the wrong way round.']])]
+${[...(b.copper === 1 ? [['decision', '', 'One copper layer on aluminium: no vias, no crossings, everything drawn by LedCraft. Keep it so: a second layer costs ten times as much.'], ['decision', '', `The same board ${b.pieces} times. Move or add LEDs in the design, not here.`]]
+  : b.metal ? [['decision', '', 'Two copper layers on an aluminium base, parts on one side only: no pin may go through, and nothing goes on the lower side.'], ['decision', '', 'The LEDs stand where the lamp design puts them, as a mirror image of the plan from above. Move them in the design, not here.']] : [['decision', '', 'Two layers of ordinary FR-4: the LEDs and their heat are on boards of their own.']]),
+  ...(b.id === 'leds' ? [] : [['warning', '`A1`', 'The aerial of the Pico stands out over the edge: no metal under it or near it.'],
+    b.plug ? ['decision', '`J1` `J2`', 'Two sizes of plug, either way round. The sleeve of J2 goes through the switch of J1, so that two supplies can never meet.'] : ['warning', '`J1`', 'With + and − swapped D6 conducts and F1 blows.'],
+    ['decision', '`F1` `D6` `C3`', `A ${b.rating} A fuse, a transient suppressor that leaves ${b.clamp} V alone, and an electrolytic capacitor against the ringing of a live plug.`]]),
+  ['warning', '', `Rev A has not been built or tested.${b.id === 'control' ? '' : ' The LED pads are the common 3535 size: check polarity and size against the chosen LED.'}`]]
   .map(([kind, at, t], i) => `- **N${i + 1}** \`${kind}\`${at ? ' ' + at : ''} ledcraft: ${t}`).join('\n')}
 `;
 const SITE = 'https://github.com/hardcraft-ai/ledcraft/blob/main/', PAGE = 'https://hardcraft-ai.github.io/ledcraft/designer/';
 export const CARRY = ['skill/ledcraft/SKILL.md', 'skill/ledcraft-build/SKILL.md', 'docs/basis.md', 'docs/wiring.md', 'hw/README.md', 'tools/ledcraft.mjs', 'package.json', 'LICENSE', 'NOTICE',
-  ...['data.js', 'engine.js', 'board.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
+  ...['data.js', 'engine.js', 'board.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
 // `get` gives a file of this repository as bytes. Skills go where Claude Code finds them; what is not carried is linked.
 export async function folder(input, get, board) {
   const d = E.design(input), n = slug(d.name), out = {};
@@ -95,14 +135,14 @@ An aquarium lamp designed with [LedCraft](${PAGE}). Calculated, not built or mea
 | | |
 |---|---|
 | \`lamp.json\` | the design: everything else is made from it |
-| \`kicad/\` | ${board ? 'the circuit board: a KiCad project, laid out as PCBCraft has its projects' : 'not made yet: "Make the board" on the page, or the command below'} |
+| \`kicad/\` | ${!board ? 'not made yet: "Make the board" on the page, or the command below' : d.tile ? 'the circuit boards, a KiCad project each: `leds/`, `control/`; how they are wired: `wiring.md`' : 'the circuit board: a KiCad project'} |
 | \`lamp.txt\` | the settings for the controller |
 | \`leds.csv\`, \`strings.csv\` | every LED's place, seen from above, and the strings |
 | \`.claude/skills/\` | skills for an AI assistant: \`ledcraft\` designs, \`ledcraft-build\` builds |
 
 **Go on by hand:** open this ZIP, \`lamp.json\` or the board file on [the page](${PAGE}) with "Open".
 **Go on with an AI:** start Claude Code in this folder and say what you want changed. Other assistants can read the two SKILL.md files.
-**In PCBCraft:** put this folder into your PCBCraft workspace as it is (\`~/PCBCraft/${n}\`), then \`pcbcraft check ${n}\`, \`pcbcraft app ${n}\`.
+**In PCBCraft:** put this folder into your PCBCraft workspace as it is (\`~/PCBCraft/${n}\`), then \`pcbcraft check ${n}\`, \`pcbcraft app ${n}\`.${d.tile ? ` That is the controller board; the LED board is \`~/PCBCraft/${n}/kicad/leds/${n}-leds.kicad_pcb\`.` : ''}
 **Command line** (Node 20 or newer):
 
     node tools/ledcraft.mjs show lamp.json
@@ -117,10 +157,12 @@ An aquarium lamp designed with [LedCraft](${PAGE}). Calculated, not built or mea
 export async function open(name, bytes) {
   const text = b => new TextDecoder().decode(b);
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-    const all = await unzip(bytes, p => !/(^|\/)(\.claude|designer|tools|docs|node_modules|__MACOSX)\//.test(p) && /[.-](json|kicad_\w+|csv|md|lib-table)$/.test(p)), paths = Object.keys(all);
-    const pcb = paths.filter(p => p.endsWith('.kicad_pcb')).sort((a, b) => a.length - b.length)[0], json = paths.find(p => /(^|\/)lamp\.json$/.test(p)) || paths.find(p => p.endsWith('.json') && !p.endsWith('package.json'));
+    const all = await unzip(bytes, p => !/(^|\/)(\.claude|designer|tools|docs|node_modules|__MACOSX)\//.test(p) && /[.-](json|kicad_\w+|csv|md|wrl|lib-table)$/.test(p)), paths = Object.keys(all);
+    const pcbs = paths.filter(p => p.endsWith('.kicad_pcb')).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)), pcb = pcbs[0], json = paths.find(p => /(^|\/)lamp\.json$/.test(p)) || paths.find(p => p.endsWith('.json') && !p.endsWith('package.json'));
     if (!pcb && !json) throw Error('There is no design and no board in that ZIP file.');
-    const dir = pcb?.slice(0, pcb.lastIndexOf('/') + 1), board = pcb ? Object.fromEntries(paths.filter(p => p.startsWith(dir) && !/\.json$/.test(p) && (!p.slice(dir.length).includes('/') || p.slice(dir.length).startsWith('ledcraft.pretty/'))).map(p => [p.slice(dir.length), text(all[p])])) : null;
+    // the folder that holds every board: one's own, or the one above leds/ and control/
+    const own = p => p.slice(0, p.lastIndexOf('/') + 1), dir = !pcb ? '' : pcbs.length > 1 || /(^|\/)(leds|control)\/$/.test(own(pcb)) ? own(pcb).replace(/[^/]+\/$/, '') : own(pcb);
+    const kept = /^((leds|control)\/)?((ledcraft\.pretty|ledcraft\.3dshapes)\/)?[^/]+$/, board = pcb ? Object.fromEntries(paths.filter(p => p.startsWith(dir) && !/\.json$/.test(p) && kept.test(p.slice(dir.length))).map(p => [p.slice(dir.length), text(all[p])])) : null;
     return { design: json ? checked(JSON.parse(text(all[json]))) : inBoard(text(all[pcb])), board };
   }
   const t = text(bytes);

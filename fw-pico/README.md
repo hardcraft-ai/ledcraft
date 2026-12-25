@@ -21,6 +21,7 @@ first two in the browser. Wi-Fi: `++wifi` over USB or Bluetooth (`++help`). With
 | `++ramp [DAYS FROM]` | slow start from now, from FROM % of the curve; 0 ends it |
 | `++moon [N LEVEL]` | moonlight on channel N, LEVEL % at full moon; 0 none |
 | `++heat [WARM HOT LEVEL]` | °C where dimming starts and ends, % left then and without a sensor |
+| `++temps [N]` | how many thermometers, 1 to 8: one on each LED board, joined to GP26 by a 74HC4051 that GP10 to GP12 steer. The hottest counts; if any is missing, the lamp stays at `++heat`'s level. `++lamp` shows them all |
 | `++noclock [LEVEL]` | % of the curve's highest levels while the time is not known; 0, dark, by default |
 | `++time [UNIX]`, `++utc [MINUTES]` | the clock; the lamp's day against UTC, no summer time |
 | `++set L1 L2 … [for SECONDS]` | these levels for a while (an hour), then the curve again; `++auto` at once |

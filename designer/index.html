@@ -39,7 +39,13 @@
       <label>Current <span><input type="number" data-at="drive.mA" min="50" max="3000" step="50"> mA</span></label>
       <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
       <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
+      <label class="wide" title="Small boards of one copper layer are cheap to have made; one large board of two layers on aluminium is not">Boards <select data-at="board.build"><option value="tiles">Small LED boards, a controller board</option><option value="one">Everything on one large board</option></select></label>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
+    </fieldset>
+    <fieldset><legend>Heat</legend>
+      <label title="The warmest it gets round the lamp, under a hood for example">Air round it <span><input type="number" data-at="cooling.ambient" min="0" max="60"> °C</span></label>
+      <label title="What the LED boards may have at midday. The firmware starts to dim at 60 °C">LED boards at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
+      <label title="Empty: the page tells what is needed">Heatsink <span><input type="number" data-at="cooling.sink" min="0.01" max="50" step="0.05" placeholder="needed"> K/W</span></label>
     </fieldset>
     <fieldset><legend>LEDs</legend>
       <table id="mix"><thead><tr><th>LED<th>Light, %<th>Count<th>Midday</tr></thead><tbody></tbody></table>
@@ -68,9 +74,9 @@
     </section>
     <section class="view wide" id="boardview">
       <h2>Circuit board <small id="boardwhat"></small></h2>
-      <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <label><input type="checkbox" id="upper" checked> LED side</label> <label><input type="checkbox" id="lower" checked> lower copper</label> <span id="boardnow" role="status"></span></p>
-      <canvas id="pcb" role="img" aria-label="The circuit board, seen from its LED side" hidden></canvas>
-      <p class="hint" id="boardhint">Two copper layers on aluminium, with the LEDs, a driver module for each string and the Pico, seen from the water: the mirror image of the view from above. A supply of 10 to 24 V comes in by a round plug, either way round: an old laptop's, for example. Placed and routed here in your browser; nothing is sent anywhere. Takes seconds for a small lamp, longer for a large one.</p>
+      <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
+      <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
+      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, or press V for the layers. Small LED boards are the cheap way: one copper layer on aluminium, all alike, wired to a controller board of ordinary FR-4 with a driver for each string and the Pico. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>
     </section>
     <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
