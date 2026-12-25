@@ -8,6 +8,22 @@ import { HEAT } from './data.js';
 export const FRAMES = { oak: { name: 'Oak', thick: 18, high: 70, dense: 700 }, aluminium: { name: 'Aluminium', thick: 3, high: 80, dense: 2700 }, none: { name: 'None: bare boards' } };
 export const LIDS = { aluminium: { name: 'Aluminium', thick: 2, dense: 2700 }, plywood: { name: 'Plywood', thick: 9, dense: 650 } };
 export const HANGS = { legs: 'On legs, on the edges of the tank', wires: 'From the ceiling, on wires' };
+// How the surface is finished: colour as seen, how it is done, and what it adds in euros when done at home and by a workshop (our guess)
+export const FINISHES = {
+  oak: {
+    oiled: { name: 'Oiled oak', colour: '#c79a62', how: 'hard wax oil, two coats', home: [0, 0], paid: [0, 0] },
+    white: { name: 'White-oiled oak', colour: '#dccbb0', how: 'white hard wax oil, two coats', home: [5, 15], paid: [20, 60] },
+    dark: { name: 'Dark brown oak', colour: '#68472f', how: 'dark brown water stain, then hard wax oil', home: [8, 20], paid: [30, 90] },
+    black: { name: 'Black oak', colour: '#2c2825', how: 'black water stain, then matt boat varnish', home: [8, 20], paid: [30, 90] },
+  },
+  aluminium: {
+    silver: { name: 'Silver aluminium', colour: '#c6c9cd', how: 'brushed and clear anodised', home: [5, 15], paid: [40, 110] },
+    black: { name: 'Black aluminium', colour: '#2a2b2e', how: 'black anodised', home: [10, 25], paid: [50, 130] },
+    bronze: { name: 'Bronze aluminium', colour: '#80624a', how: 'bronze anodised', home: [10, 25], paid: [60, 150] },
+    white: { name: 'White aluminium', colour: '#f0ede4', how: 'white powder coat', home: [10, 25], paid: [40, 110] },
+  },
+};
+export const LID_FINISHES = { aluminium: { silver: { name: 'Silver', colour: '#b9bdc1' }, black: { name: 'Black', colour: '#2a2b2e' }, white: { name: 'White', colour: '#f0ede4' } }, plywood: { birch: { name: 'Birch plywood', colour: '#e0c79c' } } };
 // from the lid down: a space for the parts and the fan, the board, a space for the LEDs, the shield
 export const STACK = { air: 40, board: 1.6, led: 2, light: 15, shield: 3 };
 export const GAP = 1.5;                       // cm between boards and frame: the controller's aerial reaches 1 cm into it
@@ -19,6 +35,9 @@ export const wall = h => h.frame === 'none' ? 0 : GAP + FRAMES[h.frame].thick / 
 export function check(h) {
   const one = (k, all) => { if (!(h[k] in all)) throw Error(`housing.${k} is "${h[k]}": ${Object.keys(all).join(', ')}`); };
   one('frame', FRAMES); one('lid', LIDS); one('hang', HANGS);
+  // no finish named: the first of its kind
+  if (h.frame !== 'none') h.finish ??= Object.keys(FINISHES[h.frame])[0]; h.lid_finish ??= Object.keys(LID_FINISHES[h.lid])[0];
+  if (h.frame !== 'none') one('finish', FINISHES[h.frame]); one('lid_finish', LID_FINISHES[h.lid]);
   if (typeof h.fan !== 'boolean') throw Error('housing.fan is true or false');
   if (!(typeof h.rim === 'number' && h.rim >= 0 && h.rim <= 50)) throw Error(`housing.rim is ${h.rim}: 0 to 50 expected`);
 }
@@ -77,7 +96,7 @@ export function build(o, line, inside, toEdge) {
   // screws from the lid into the frame, or into angle pieces inside it
   const ring = inset(outer, h.frame === 'oak' ? f.thick / 20 : 1.3), screws = ring.flatMap((a, i) => { const b = ring[(i + 1) % n], l = len(a, b) * 10, k = Math.max(1, Math.round(l / EVERY)), pad = 0.5 / k; return Array.from({ length: k }, (_, j) => { const t = pad + j / k; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }); });
   const kg = { frame: sides.reduce((s, q) => s + (q.long + q.short) / 2, 0) * f.thick * f.high * f.dense / 1e9, lid: areaOf(outer) * lid.thick * lid.dense / 1e7, shield: areaOf(shield) * STACK.shield * 1190 / 1e7, boards: areaOf(line) * 0.42 / 1000, small: 0.3 + 0.1 * fans.length + (legs ? held.length * legs.each * legs.wide * legs.thick * 2700 / 1e9 : 0) };
-  return { frame: { ...f, kind: h.frame }, lid: { ...lid, kind: h.lid }, hang: h.hang, inner, outer, shield, sides, fans, held, legs, rest, below, screws, area, kg: Object.values(kg).reduce((a, b) => a + b, 0), high: f.high + lid.thick };
+  return { frame: { ...f, kind: h.frame }, lid: { ...lid, kind: h.lid }, finish: { ...FINISHES[h.frame][h.finish], id: h.finish }, lidFinish: { ...LID_FINISHES[h.lid][h.lid_finish], id: h.lid_finish }, hang: h.hang, inner, outer, shield, sides, fans, held, legs, rest, below, screws, area, kg: Object.values(kg).reduce((a, b) => a + b, 0), high: f.high + lid.thick };
 }
 
 // Heat from the boards in the housing: to the air stream and the lid above, through still air and the shield below.
@@ -108,7 +127,7 @@ export function cutting(d) {
 export function shopping(d, holes) {
   const h = d.house, out = [], oak = h.frame.kind === 'oak', n = h.screws.length;
   out.push([holes, 'Spacer M3 × 40 mm, female both ends', 'from the lid to the boards'], [holes, 'Spacer M3 × 15 mm, male and female, nylon', 'through the board into the one above, down to the shield'], [2 * holes, 'Screw M3 × 8 mm, stainless', 'through the lid, and through the shield']);
-  out.push(oak ? [n, 'Wood screw 3 × 25 mm, stainless, flat head', 'lid to frame'] : [n, 'Aluminium angle 20 × 20 × 2 mm, 25 mm long', 'joins lid and frame inside'], ...(oak ? [[1, 'Waterproof wood glue, and hard wax oil or boat varnish', 'corners and surface']] : [[4 * n, 'Screw M3 × 6 mm with nut, stainless', 'for the angle pieces'], [1, 'Epoxy glue', 'the corners']]));
+  out.push(oak ? [n, 'Wood screw 3 × 25 mm, stainless, flat head', 'lid to frame'] : [n, 'Aluminium angle 20 × 20 × 2 mm, 25 mm long', 'joins lid and frame inside'], ...(oak ? [[1, `Waterproof wood glue, and for the surface: ${h.finish.how}`, h.finish.name]] : [[4 * n, 'Screw M3 × 6 mm with nut, stainless', 'for the angle pieces'], [1, 'Epoxy glue', 'the corners'], [1, `Surface of the frame: ${h.finish.how}, or paint for aluminium in that colour`, h.finish.name]]));
   if (h.fans.length) out.push([h.fans.length, `Fan ${FAN.size} × ${FAN.size} × ${FAN.thick} mm, **5 V**, 4 pins with speed signal, ${FAN.amps} A at most, quiet`, 'under the lid, blowing down: room air in. A 12 V fan does not work here'], [h.fans.length, `Guard and dust filter for an ${FAN.size} mm fan`, 'on the lid'], [4 * h.fans.length, 'Screw M4 × 35 mm with nut, stainless', 'fan to lid']);
   out.push(h.legs ? [4 * h.held.length, `Screw ${oak ? '4 × 16 mm for wood' : 'M4 × 10 mm with nut'}, stainless`, 'legs to frame, feet to legs'] : [h.held.length, `Lamp wire 1.5 mm with a ceiling fixing and a gripper, for ${Math.ceil(h.kg * 2)} kg or more each`, 'an M4 eye through the lid']);
   const plug = d.drive.supply <= 24, volts = d.drive.supply;

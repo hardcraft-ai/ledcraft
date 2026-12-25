@@ -34,6 +34,8 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   with 3D models. Two other ways to build are there: [hw/README.md](hw/README.md).
 - **A lamp, not only boards.** A frame of oak or aluminium, a lid of aluminium or plywood, a clear shield, one quiet fan, on legs
   or on wires. The package has the saw list, the shopping list and drawings that a laser cutter takes.
+- **The finished lamp in your finish.** Oiled, white, brown or black oak; silver, black, bronze or white aluminium: seen in 3D over your tank, with an estimate of what it costs to have
+  it built, and a form to ask for a quote. One pays for the work, never for the design: all the files stay free.
 - **What it costs, before you start.** Boards and soldering at three makers, parts, housing by who makes it, and the same lamp on boards of other
   sizes. An estimate from the makers' own calculators on a day that is told, not an offer.
 - **A camera, if you like**, at the end glass: coral spawning at night, a time-lapse. [Its program](camera/README.md) keeps a clip when many small grains rise in the dark; **tried with made-up pictures only so far**.

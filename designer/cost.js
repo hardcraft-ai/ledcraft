@@ -63,6 +63,7 @@ function housing(d, how, n) {
     row(`Lid, ${ply ? 'plywood' : 'painted or anodised aluminium'}`, null, lid * (ply ? 30 : 100), lid * (ply ? 60 : 190)), row('Shield, 3 mm clear acrylic', null, clear * 44, Math.max(44 * Math.ceil(clear), clear * 80), 'read')];
   if (f) out.push(row('Fan, 5 V, with guard and filter', f, f * 20, f * 32));
   out.push(row(h.legs ? 'Legs and feet' : 'Wires and ceiling fixings', null, 10, 28), row('Spacers, screws, glue, oil or paint', null, 25, 45));
+  const [low, high] = h.finish[how === 'made' ? 'paid' : 'home']; if (high) out.push(row(`Surface: ${h.finish.how}`, null, low, high));
   if (cut) out.push(row('Cutting and drilling lid and shield, with delivery', null, 40, 110));
   if (how === 'made') out.push(row('Workshop, 5 to 9 hours', null, 5 * 45, 9 * 80));
   return out.map(r => ({ ...r, low: r.low * n, high: r.high * n, count: r.count && r.count * n }));
@@ -78,6 +79,21 @@ export function cost(d) {
   const p = parts(d, o).map(r => ({ ...r, ...taxed(r, t) })), makes = Object.keys(MAKES).map(id => { const rows = housing(d, id, o.lamps); return rows && { id, name: MAKES[id], rows, total: sum(rows) }; }).filter(Boolean), house = makes.find(m => m.id === o.housing) || null, cam = camera(d, o.lamps);      // shops' prices have the tax in them
   const all = [best?.total, sum(p), house?.total, cam && sum(cam)].filter(Boolean), total = best && sum(all);
   return { fabs, best, parts: { rows: p, total: sum(p) }, makes, house, camera: cam && { rows: cam, total: sum(cam) }, total, each: total && { low: total.low / o.lamps, high: total.high / o.lamps } };
+}
+// The lamp finished, put together and tried by somebody else: what one would pay for the parts and the work, about. The design
+// costs nothing. finish: another surface of the same frame than the design has
+const HOUR = [45, 80], work = (what, a, b, n) => row(`${what}, ${a} to ${b} hours`, null, a * HOUR[0] * n, b * HOUR[1] * n);
+export function built(d, finish = d.house?.finish) {
+  if (!d.panels || !d.house) return null;
+  const n = d.order.lamps, q = { ...d, house: { ...d.house, finish } }, order = { ...d.order, assembled: 100, housing: 'made' };
+  let c = cost({ ...q, order: { ...order, solder: 'both' } }), hands = [];
+  if (!c.best) { const h = (1.5 * d.leds.length + 6 * d.strings.length + 40 * d.panels.list.length) / 60; c = cost({ ...q, order: { ...order, solder: 'self' } }); hands = [work('Soldering the boards by hand', Math.ceil(h), Math.ceil(h * 1.8), n)]; }
+  if (!c.best) return null;
+  const rows = [row(hands.length ? 'Circuit boards' : 'Circuit boards, soldered', null, c.best.total.low, c.best.total.high), ...hands, row('LEDs, drivers, electronics and power supply', null, c.parts.total.low, c.parts.total.high),
+    row(`Housing by a workshop: ${finish.name.toLowerCase()}`, null, c.house.total.low, c.house.total.high), ...(c.camera ? [row('Camera', null, c.camera.total.low, c.camera.total.high)] : []),
+    work('Putting together, programming, a day of trying', 4, 7, n), row('Packing and delivery', null, 50 * n, 150 * n)], s = sum(rows);
+  rows.push(row('The builder\'s own costs and guarantee, 10 to 25 %', null, s.low * 0.1, s.high * 0.25)); const total = sum(rows);
+  return { rows, total, each: { low: total.low / n, high: total.high / n } };
 }
 const mid = r => (r.low + r.high) / 2;
 // The same lamp on boards of other sizes: larger boards cost more each and leave more over, smaller ones take more drivers
@@ -96,7 +112,7 @@ export const range = r => euro(r.low) === euro(r.high) ? euro(r.low) : `${euro(r
 // As text, for the package and the command line
 export function report(d) {
   const c = cost(d); if (!c) return 'Prices are worked out for boards over the tank only ("board": { "build": "panels" }).\n';
-  const o = d.order, table = rows => rows.map(r => `| ${r.what}${r.count ? `, ${r.count}` : ''} | ${range(r)} | ${r.by === 'read' ? `from prices read ${READ}` : 'our guess'} |`).join('\n');
+  const o = d.order, b = built(d), table = rows => rows.map(r => `| ${r.what}${r.count ? `, ${r.count}` : ''} | ${range(r)} | ${r.by === 'read' ? `from prices read ${READ}` : 'our guess'} |`).join('\n');
   return `# What ${o.lamps > 1 ? `${o.lamps} lamps cost` : 'the lamp costs'}, about
 
 **${c.total ? `${range(c.total)}${o.lamps > 1 ? `, ${range(c.each)} a lamp` : ''}` : NO_TOTAL}**, tax of ${o.tax} % included. An estimate, not an offer: nobody has bought these parts yet. Ask the makers with the files before you decide.
@@ -128,5 +144,13 @@ ${table(c.house.rows)}
 |---|---|---|
 ${table(c.camera.rows)}
 | **Together** | **${range(c.camera.total)}** | |
+` : ''}${b ? `
+## Built by somebody else, in ${d.house.finish.name.toLowerCase()}
+
+About **${range(b.total)}**: parts, work, packing and the builder's own costs. The hours are our guess. One pays for the work, not for the design.
+
+| What | Price |
+|---|---|
+${b.rows.map(r => `| ${r.what} | ${range(r)} |`).join('\n')}
 ` : ''}`;
 }

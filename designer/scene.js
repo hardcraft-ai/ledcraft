@@ -34,6 +34,14 @@ function stuffs() {
     wall: S({ color: '#cdbf9f', roughness: 0.95 }), floor: S({ map: walnut, color: '#a58d72', roughness: 0.7 }), sand: S({ map: sand, bumpMap: sand, bumpScale: 1.4, roughness: 1 }), soil: S({ map: soil, bumpMap: soil, bumpScale: 2, roughness: 1 }), stone: S({ color: '#a7a196', roughness: 0.8 }),
   };
 }
+// The housing's surfaces by the names in housing.js, each made when it is first asked for
+const TONES = { white: [[232, 220, 198], [196, 174, 140]], dark: [[122, 84, 56], [62, 40, 26]], black: [[56, 51, 47], [24, 21, 20]] };
+const COATS = { silver: ['#e2e4e6', 0.4, 0.4], black: ['#2b2c30', 0.7, 0.42], bronze: ['#a27a57', 0.4, 0.4], white: ['#efece3', 0, 0.5] };
+function coated(kind, id) {
+  const K = stuffs(), name = `${kind} ${id}`; if (K[name]) return K[name];
+  if (kind === 'oak') { if (!TONES[id]) return K.oak; const map = painted(1024, 128, grain(...TONES[id], 1.15, 4)); return K[name] = new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.6, roughness: 0.62 }); }
+  const [color, metalness, roughness] = COATS[id]; return K[name] = new THREE.MeshStandardMaterial({ map: id === 'white' ? null : K.aluminium.map, color, metalness, roughness });
+}
 const shared = m => Object.values(kit || {}).includes(m);
 
 // An upright or lying plate from an outline [x, y] in plan; y0 its lower face. Texture 1:1 by size
@@ -64,7 +72,7 @@ export function start(canvas, trouble) {
   const hand = new OrbitControls(cam, canvas); Object.assign(hand, { enableDamping: true, dampingFactor: 0.08, minPolarAngle: 0.25, maxPolarAngle: 1.62, enablePan: false, zoomSpeed: 0.6 });
   hand.addEventListener('start', () => { idle = false; }); let idle = true;
   const sky = new THREE.HemisphereLight('#fff3dd', '#6b5a44', 0.55), sun = new THREE.DirectionalLight('#ffe7c4', 0.9); sun.castShadow = false; scene.add(sky, sun, sun.target);
-  let world = null, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false, open = 0, wish = 0, dirty = true, fresh = 4, dpr = Math.min(2, devicePixelRatio || 1), slow = 0;
+  let world = null, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false, open = 0, wish = 0, near = false, dirty = true, fresh = 4, dpr = Math.min(2, devicePixelRatio || 1), slow = 0;
 
   // The old materials go only when the new ones have been drawn: the shaders they share then need no making again, which is what takes time
   const old = [];
@@ -127,8 +135,8 @@ export function start(canvas, trouble) {
     const lamp = new THREE.Group(), lidPart = new THREE.Group(), boards = new THREE.Group(), low = new THREE.Group(), spin = []; lamp.add(lidPart, boards, low); all.add(lamp);
     const lidY = L + DEPTH / 10, lit = [];
     if (h) {
-      const f = h.frame, fm = f.kind === 'oak' ? K.oak : K.aluminium, y0 = lidY - f.high / 10; h.sides.forEach((s, i) => { const n = h.sides.length; lamp.add(rail(P(s.from), P(s.to), P(h.inner[(i + 1) % n]), P(h.inner[i]), y0, f.high / 10, fm, i)); });
-      const lt = h.lid.thick / 10; lidPart.add(slab(h.outer.map(P), lidY, lt, h.lid.kind === 'plywood' ? [K.plywood, K.ply] : K.lid, { holes: h.fans.map(q => [...P(q), FAN.hole / 20]), grain: 90, bevel: lt * 0.15 }));
+      const f = h.frame, fm = coated(f.kind, h.finish.id), lm = h.lid.kind === 'plywood' ? null : coated('lid', h.lidFinish.id), legm = lm || (f.kind === 'aluminium' ? fm : K.aluminium), y0 = lidY - f.high / 10; h.sides.forEach((s, i) => { const n = h.sides.length; lamp.add(rail(P(s.from), P(s.to), P(h.inner[(i + 1) % n]), P(h.inner[i]), y0, f.high / 10, fm, i)); });
+      const lt = h.lid.thick / 10; lidPart.add(slab(h.outer.map(P), lidY, lt, lm || [K.plywood, K.ply], { holes: h.fans.map(q => [...P(q), FAN.hole / 20]), grain: 90, bevel: lt * 0.15 }));
       for (const q of h.screws) { const [x, y] = P(q); lidPart.add(pin(0.3, 0.12, K.screw, x, lidY + lt + 0.04, -y, 14)); }
       for (const q of h.fans) {
         const [x, y] = P(q), g = new THREE.Group(), s = FAN.size / 10; g.position.set(x, lidY, -y);
@@ -140,7 +148,7 @@ export function start(canvas, trouble) {
       const clear = new THREE.MeshPhysicalMaterial({ color: '#f4fbff', transparent: true, opacity: 0.16, roughness: 0.06, depthWrite: false, side: THREE.DoubleSide }), sh = slab(h.shield.map(P), L - (STACK.light + STACK.shield) / 10, STACK.shield / 10, clear); sh.castShadow = false; sh.renderOrder = 5; low.add(sh);
       for (const q of h.held) {
         const [x, y] = P(q.at), z = -y, ox = q.out[0], oz = -q.out[1], turn = Math.atan2(ox, oz);
-        if (h.legs) { const g = new THREE.Group(), top = y0 + 6, end = rim - 4; g.position.set(x, 0, z); g.rotation.y = turn; g.add(bar(3, top - end, 0.3, K.aluminium, 0, (top + end) / 2, 0.16), bar(3, 0.2, 2, K.aluminium, 0, rim + 0.35, -0.9), bar(3, 0.25, 1.6, K.rubber, 0, rim + 0.12, -0.7)); for (const v of [y0 + 1.4, y0 + 4.4]) { const s = pin(0.35, 0.16, K.screw, 0, v, 0.38, 14); s.rotation.x = Math.PI / 2; g.add(s); } lamp.add(g); }
+        if (h.legs) { const g = new THREE.Group(), top = y0 + 6, end = rim - 4; g.position.set(x, 0, z); g.rotation.y = turn; g.add(bar(3, top - end, 0.3, legm, 0, (top + end) / 2, 0.16), bar(3, 0.2, 2, legm, 0, rim + 0.35, -0.9), bar(3, 0.25, 1.6, K.rubber, 0, rim + 0.12, -0.7)); for (const v of [y0 + 1.4, y0 + 4.4]) { const s = pin(0.35, 0.16, K.screw, 0, v, 0.38, 14); s.rotation.x = Math.PI / 2; g.add(s); } lamp.add(g); }
         else { const X = x - ox * (f.thick / 10 + 0.8), Z = z - oz * (f.thick / 10 + 0.8), wire = pin(0.09, 190, K.screw, X, lidY + 95, Z, 8); wire.castShadow = false; lamp.add(wire, pin(0.4, 1.4, K.screw, X, lidY + lt + 0.7, Z, 14)); }
       }
     } else for (const [x, y] of line.length === 4 ? inset(line, Math.min(w, dep) * 0.18) : [[-w / 4, 0], [w / 4, 0]]) { const wire = pin(0.08, 200, K.screw, x, L + 100.3, -y, 8); wire.castShadow = false; lamp.add(wire); }
@@ -166,6 +174,10 @@ export function start(canvas, trouble) {
   }
   // the tank fills the picture; from a little to the right and above, where frame, lid and water are all seen
   function frame() {
+    if (near) {                                         // the lamp alone, a little from above: its frame, corners and lid
+      const q = world, a = canvas.clientWidth / Math.max(1, canvas.clientHeight), k = Math.tan(cam.fov * Math.PI / 360), up = wish * lift(), far = Math.max((q.w * 0.9 + q.dep * 0.5) / 2 / k / a, (q.dep * 0.5 + 16 + up) / 2 / k) * 1.12 + q.dep * 0.5;
+      hand.target.set(0, q.L + up / 2 - far * 0.05, 0); cam.position.copy(hand.target).add(V(0.5, 0.36, 0.8).normalize().multiplyScalar(far)); hand.minDistance = far * 0.25; hand.maxDistance = far * 3; cam.far = far * 6 + 900; cam.updateProjectionMatrix(); hand.update(); return;
+    }
     const q = { ...world, high: world.high + wish * lift() }, a = canvas.clientWidth / Math.max(1, canvas.clientHeight), tall = q.H + q.high + 16, k = Math.tan(cam.fov * Math.PI / 360), far = Math.max(tall / 2 / k, (q.w * 0.98 + q.dep * 0.42) / 2 / k / a) + q.dep * 0.62;
     hand.target.set(0, (q.high - q.H) / 2 - 3, 0); cam.position.copy(hand.target).add(V(0.44, 0.2, 0.86).normalize().multiplyScalar(far)); hand.minDistance = far * 0.35; hand.maxDistance = far * 2; cam.far = far * 6 + 900; cam.updateProjectionMatrix(); hand.update();
   }
@@ -203,7 +215,7 @@ export function start(canvas, trouble) {
   }
   gl.setAnimationLoop(draw); new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; dirty = true; }, { rootMargin: '80px' }).observe(canvas);
   return {
-    show(d, levels) { build(d); light(levels); }, light, apart(on) { wish = on ? 1 : 0; if (idle && world) frame(); dirty = true; }, get world() { return world; }, camera: cam, hand,
+    show(d, levels) { build(d); light(levels); }, light, apart(on) { wish = on ? 1 : 0; if (idle && world) frame(); dirty = true; }, closer(on) { near = on; idle = true; if (world) frame(); dirty = true; }, get world() { return world; }, camera: cam, hand,
     async picture() { const was = [gl.getSize(new THREE.Vector2()), gl.getPixelRatio()], w = 2400, h = Math.round(w * canvas.clientHeight / canvas.clientWidth); gl.setPixelRatio(1); gl.setSize(w, h, false); gl.shadowMap.needsUpdate = true; gl.render(scene, cam); const b = await new Promise(r => canvas.toBlob(r, 'image/png')); gl.setPixelRatio(was[1]); gl.setSize(was[0].x, was[0].y, false); dirty = true; return b; },
     still(t) { calm = true; clock = t; dirty = true; },
   };
