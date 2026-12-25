@@ -14,7 +14,7 @@ let posted = null;
 const server = createServer((q, a) => {
   if (q.url.startsWith('/api/forms/')) {
     if (q.method === 'POST') { let s = ''; q.on('data', b => { s += b; }).on('end', () => { posted = Object.fromEntries(new URLSearchParams(s)); a.writeHead(200, { 'content-type': 'application/json' }); a.end('{"ok":true,"nro":1}'); }); return; }
-    const js = q.url.endsWith('.js'); a.writeHead(200, { 'content-type': js ? 'text/javascript' : 'application/json' }); a.end(js ? "customElements.define('altcha-widget', class extends HTMLElement { connectedCallback() { this.innerHTML = '<input type=hidden name=altcha value=passed>'; } });" : '{}'); return;
+    const js = q.url.endsWith('.js'); a.writeHead(200, { 'content-type': js ? 'text/javascript' : 'application/json' }); a.end(js ? "customElements.define('altcha-widget', class extends HTMLElement { connectedCallback() { this.innerHTML = '<input type=hidden name=altcha>'; } async verify() { this.firstChild.value = 'passed'; } });" : '{}'); return;
   }
   try { const p = normalize(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'); const b = readFileSync(join(root, p)); a.writeHead(200, { 'content-type': types[p.split('.').pop()] || 'text/plain' }); a.end(b); } catch { a.writeHead(404); a.end(); }
 }).listen(0, '127.0.0.1');
@@ -121,7 +121,7 @@ try {
   // the view's frame has no size when it opens, as on a tablet: the board must be seen all the same
   await run('document.getElementById("pcb").style.cssText = "width:0;height:0"');
   await run('document.getElementById("make").click()');
-  await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await until('the routing goes on', busy); await rest(300);
+  await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await until('the routing goes on', `${busy} && /laying|taking|shortening/.test(document.getElementById('waitwhat').textContent)`);
   assert.match(await run('document.getElementById("wait").innerText'), /(laying|taking|shortening).*\d+ s/s, 'how far it is, while one waits');
   await run('document.getElementById("pcb").style.cssText = ""'); await rest(500);
   assert.ok(await run('document.getElementById("pcb").contentWindow.pcbcraft.view.camera.position.toArray().every(Number.isFinite)'), 'the camera is at a place, not lost');
@@ -176,7 +176,7 @@ try {
   const ask = () => run('document.querySelector("#quote [type=submit]").click()'), said = () => run('document.getElementById("quotesaid").textContent');
   await ask(); assert.match(await said(), /email address/); assert.equal(posted, null, 'nothing goes without an address');
   await run('{ const f = document.getElementById("quote"); f.email.value = "a@example.com"; f.country.value = "Finland"; }'); await ask(); for (let i = 0; i < 50 && !/^Thank/.test(await said()); i++) await rest(100);
-  assert.match(await said(), /^Thank you/); assert.equal(posted.email, 'a@example.com'); assert.match(posted.lamp, /black oak, birch plywood lid/); assert.match(posted.estimate, /^€/); assert.equal(new URL(posted.link).hash, await run('location.hash'), 'the design goes with it');
+  assert.match(await said(), /^Thank you/); assert.equal(posted.email, 'a@example.com'); assert.equal(posted.altcha, 'passed'); assert.match(posted.lamp, /black oak, birch plywood lid/); assert.match(posted.estimate, /^€/); assert.equal(new URL(posted.link).hash, await run('location.hash'), 'the design goes with it');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await rest(300); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), 'nothing runs over the side in step 5');
   assert.deepEqual(wrong, []);
   console.log('ok');

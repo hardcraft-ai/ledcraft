@@ -549,15 +549,17 @@ async function askable() {
 $('quote').onsubmit = async e => {
   e.preventDefault(); const f = e.target, say = t => { $('quotesaid').textContent = t; }, b = d.house && C.built(d); if (!b) return;
   for (const [name, what] of [['email', 'an email address we can answer to'], ['country', 'the country the lamp goes to']]) if (!f[name].checkValidity()) { say(`We need ${what}.`); f[name].focus(); return; }
-  const data = new URLSearchParams(new FormData(f)); if (!data.get('altcha')) { say('One moment: the check against robots is still running. Press again in a second.'); return; }
+  const button = f.querySelector('[type=submit]'), check = f.querySelector('altcha-widget'); button.disabled = true; say('Sending…');
+  if (!new FormData(f).get('altcha')) { say('Checking that you are not a robot…'); await Promise.race([Promise.resolve(check.verify?.()).catch(() => {}), new Promise(r => setTimeout(r, 30000))]); await new Promise(r => setTimeout(r, 100)); }      // not begun, or too old
+  const data = new URLSearchParams(new FormData(f)); if (!data.get('altcha')) { say('The check against robots did not finish. Try again in a moment.'); button.disabled = false; return; }
   const z = E.bounds(d.house.outer);
   data.set('lamp', `${d.name}: ${$('quotewhat').textContent}, ${(z.x1 - z.x0).toFixed(0)} × ${(z.y1 - z.y0).toFixed(0)} cm, ${d.leds.length} LEDs, ${d.house.hang}${d.camera === 'none' ? '' : ', camera'}`); data.set('lamps', d.order.lamps); data.set('estimate', C.range(b.total)); data.set('link', `${HOME}?step=5#${pack(input)}`);
-  const button = f.querySelector('[type=submit]'); button.disabled = true; say('Sending…');
+  say('Sending…');
   try {
     const a = await (await fetch(FORM, { method: 'POST', headers: { Accept: 'application/json' }, body: data })).json();
     if (a.ok) { say('Thank you. Your request is with us, and we answer by email.'); f.message.value = ''; } else say(a.koodi === 'raja' ? 'Too many requests from here just now: try again in an hour.' : 'It was not accepted: check the address, wait a moment and press again.');
   } catch { say('It did not go through. Your design is safe on this page: try again in a moment.'); }
-  button.disabled = false;
+  check.reset?.(); button.disabled = false;               // each check is good for one request
 };
 
 $('open').onclick = () => $('file').click();
