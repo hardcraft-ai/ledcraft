@@ -13,7 +13,8 @@ export function place(outline) {
 }
 export const guide = d => `# The camera
 
-**Not built, and its program is not written yet.** This is the plan and what to buy; the lamp works without it.
+**Not built. Its program is written, but has been tried with made-up pictures only**, on no camera yet: [camera/README.md](https://github.com/hardcraft-ai/ledcraft/blob/main/camera/README.md) has
+the parts, the setting up and what it does. The lamp works without it.
 
 - A Raspberry Pi Camera Module 3, wide, NoIR (it has no infrared filter, so it sees infrared light), on a Raspberry Pi Zero 2 W in a small
   closed box, with its own 5 V supply. The lamp's Pico is too small for video, and the two need no wire between them: both are on your Wi-Fi.
@@ -25,13 +26,14 @@ export const guide = d => `# The camera
 ## What it is for
 
 - **Coral spawning.** Many corals spawn in the dark, some hours after the lights go out and some nights after the full moon, often once a year. The
-  camera keeps the last minutes all the time on those nights; many small round grains that rise together are kept as a clip and told to your phone. The
+  camera keeps the last fifty seconds all the time while it is dark; many small round grains that rise together are kept as a clip and, if you like, told to your phone. The
   lamp's moonlight follows the real moon already (\`++moon\`), which is thought to matter to them.
 - **Time-lapse**: one picture at the same moment every day, with the lamp at the same level: growth, colour, algae.
 - **Who comes out at night**: crabs, worms, snails.
 
-## Still to be done
+## Good to know
 
-The program on the small computer: the ring of video, finding rising grains, the clip and the message, the time-lapse. Pictures stay at home: nothing is
-sent anywhere unless you tell it to.
+- The cable in the camera's box does not fit a Zero: buy the one with 22 and 15 ways.
+- The camera asks the lamp whether it is dark; it never steers it.
+- Pictures stay at home: nothing is sent anywhere unless you tell it to, and then a line of text only.
 `;

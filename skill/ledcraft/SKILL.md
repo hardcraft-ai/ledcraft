@@ -30,7 +30,7 @@ Two or three questions at a time, in the user's own words, and take what they al
    `rim` is the glass above the water in cm. `"frame": "none"`: bare boards, for a hood they have. A closed hood gets warm: `"cooling": { "ambient": 35 }`.
 
 8. **A camera too?** `"camera": "side"`: a small box with night vision on the rim at an end glass, for coral spawning, a time-lapse, night life.
-   Say that its program is not written yet: it is in the picture, the price and the shopping, and does not record anything.
+   Its program, parts and setting up are in `camera/README.md`. Say that it has been tried with made-up pictures only, on no camera and no real spawning yet.
 
 Take defaults for the rest and say which you took.
 

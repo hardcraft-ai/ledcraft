@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reef camera</title>
+<style>
+:root{color-scheme:light dark;accent-color:var(--on);--bg:#e9e0cb;--card:#f5eddb;--ink:#29241b;--soft:#6d6350;--line:#d3c6a8;--on:#17704a}
+@media (prefers-color-scheme:dark){:root{--bg:#2e261b;--card:#3a3124;--ink:#f0e6d0;--soft:#bcae90;--line:#574a36;--on:#7cc79f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:clamp(16px,.35vw + 13px,20px)/1.45 system-ui,sans-serif;padding:1rem clamp(.8rem,2vw,2rem)}
+h1{font-size:1.4em;margin:0 0 .6rem}h2{font-size:1.1em;margin:0 0 .5rem}section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem}
+main{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))}img,video{width:100%;display:block;border-radius:6px;background:#1b1a17;aspect-ratio:16/9}
+.soft{color:var(--soft)}button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.35em .7em;min-height:2.4em}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--on);color:var(--card)}label{display:grid;gap:.2rem}form{display:grid;gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));align-items:end}
+input{width:100%}li{border-top:1px solid var(--line);padding:.6rem 0}ul{list-style:none;margin:0;padding:0}.row{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.5rem}#trouble{color:#b3401f}
+</style>
+<h1>Reef camera</h1>
+<main>
+<section><h2>Now</h2><img id="now" alt="What the camera sees now, in grey"><p id="what"></p><p id="trouble" role="status"></p></section>
+<section><h2>Clips</h2><p class="soft">Say what each was: it teaches where the limit should be. Marked as spawning or kept, a clip is never removed.</p><video id="film" controls playsinline hidden></video><ul id="clips"></ul></section>
+<section><h2>A picture a day</h2><img id="day" alt="The day's picture" hidden><div class="row"><button id="play">Play</button><input id="which" type="range" min="0" value="0" aria-label="Day" style="flex:1"><span id="date"></span></div></section>
+<section><h2>Settings</h2><form id="set">
+<label>Lamp's address<input name="lamp" placeholder="ledcraft.local"></label><label>Else night from<input name="from" type="time" required></label><label>to<input name="to" type="time" required></label>
+<label>Day's picture at<input name="picture" type="time"></label><label>Focus, 1/m<input name="focus" type="number" min="0" max="20" step="any" required></label>
+<label>Grains for a clip<input name="least" type="number" min="2" max="200" step="1" required></label><label>Room for clips, GB<input name="keep_gb" type="number" min="0.5" step="0.5" required></label>
+<button>Save</button><button type="button" id="sharpen">Find focus</button></form><p id="said" role="status"></p></section>
+</main><script src="page.js"></script></html>

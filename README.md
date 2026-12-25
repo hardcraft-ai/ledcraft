@@ -36,7 +36,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   or on wires. The package has the saw list, the shopping list and drawings that a laser cutter takes.
 - **What it costs, before you start.** Boards and soldering at three makers, parts, housing by who makes it, and the same lamp on boards of other
   sizes. An estimate from the makers' own calculators on a day that is told, not an offer.
-- **A camera, if you like**, at the end glass: coral spawning at night, a time-lapse. Planned and priced; **its program is not written yet**.
+- **A camera, if you like**, at the end glass: coral spawning at night, a time-lapse. [Its program](camera/README.md) keeps a clip when many small grains rise in the dark; **tried with made-up pictures only so far**.
 - **Cool without a heatsink.** The LEDs stand apart, so that each has copper to cool on, and the fan runs as fast as the heat asks. The page
   tells how warm it gets, and the lamp dims itself when it gets hot.
 - **Power from a drawer.** Up to 24 V the controller takes the supply of an old laptop or the like: two sizes of round plug,
@@ -54,6 +54,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 | Design page (`designer/`) | Works; tested in Chrome by a script that uses it (`test/page.mjs`). |
 | LED, water and animal data (`designer/data.js`) | Typical figures with sources in [docs/basis.md](docs/basis.md). The LED efficiencies are typical ones, not a chosen part's. |
 | Command line (`tools/ledcraft.mjs`) | Works on the same engine: figures, LED places, strings, controller settings. |
+| Camera (`camera/`) | Finds made-up spawning on a computer and leaves bubbles, snow, dirt and fish alone. Not run with a camera, no real spawning seen. |
 | Firmware (`fw-pico/`) | Builds for Pico 2 W, Pico 2 and Pico W. The lamp's logic is tested on a computer. Not run on a board. |
 | Heat | Worked out from the LEDs to the air, the way through the board on a grid (`test/thermal.mjs`). Not measured. |
 | Circuit boards (`designer/board.js`) | Made from the design: schematic, board, parts list, 3D models. The boards of twelve lamps, all three ways of building, passed KiCad's electrical and design rule checks with no errors and schematic and board alike. **No board has been ordered or built.** What it rests on: [hw/README.md](hw/README.md). |

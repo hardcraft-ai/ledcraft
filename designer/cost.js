@@ -67,7 +67,7 @@ function housing(d, how, n) {
   if (how === 'made') out.push(row('Workshop, 5 to 9 hours', null, 5 * 45, 9 * 80));
   return out.map(r => ({ ...r, low: r.low * n, high: r.high * n, count: r.count && r.count * n }));
 }
-const camera = (d, n) => d.camera === 'none' ? null : [['Camera, night version, wide', 33, 38, 'read'], ['Small computer with Wi-Fi, memory card, cable', 25, 45], ['Infrared LEDs, box, hook over the glass', 15, 35], ['Its 5 V supply', 8, 15]].map(([w, a, b, by]) => row(w, n, a * n, b * n, by));
+const camera = (d, n) => d.camera === 'none' ? null : [['Camera, night version, wide', 33, 41, 'read'], ['Small computer with Wi-Fi, memory card, cable', 25, 45], ['Infrared LEDs, box, hook over the glass', 15, 35], ['Its 5 V supply', 8, 15]].map(([w, a, b, by]) => row(w, n, a * n, b * n, by));
 
 const taxed = (r, t) => r && ({ low: r.low * t, high: r.high * t });
 // The whole of it for d.order: { lamps, solder, housing, tax }. null when the boards are of a kind nobody was asked about

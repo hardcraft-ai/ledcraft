@@ -241,7 +241,7 @@ An aquarium lamp designed with [LedCraft](${PAGE}). Calculated, not built or mea
 |---|---|
 | \`lamp.json\` | the design: everything else is made from it |
 | \`kicad/\` | ${!board ? 'not made yet: "Make the board" on the page, or the command below' : d.panels?.list.length > 1 ? 'the circuit boards, a KiCad project for each kind; how they are joined: `wiring.md`' : d.tile ? 'the circuit boards, a KiCad project each: `leds/`, `control/`; how they are wired: `wiring.md`' : 'the circuit board: a KiCad project'} |
-${d.house ? '| `housing/` | how to build the lamp round the boards: steps, what to saw, what to buy, the lid and the shield as drawings for a laser cutter |\n' : ''}${d.panels ? '| `cost.md` | what it costs, about, at which maker |\n' : ''}${d.camera !== 'none' ? '| `camera.md` | the camera beside the tank: what to buy, where it hangs, what is still to be done |\n' : ''}| \`lamp.txt\` | the settings for the controller |
+${d.house ? '| `housing/` | how to build the lamp round the boards: steps, what to saw, what to buy, the lid and the shield as drawings for a laser cutter |\n' : ''}${d.panels ? '| `cost.md` | what it costs, about, at which maker |\n' : ''}${d.camera !== 'none' ? '| `camera.md` | the camera beside the tank: what to buy, where it hangs, where its program is |\n' : ''}| \`lamp.txt\` | the settings for the controller |
 | \`leds.csv\`, \`strings.csv\` | every LED's place, seen from above, and the strings |
 | \`.claude/skills/\` | skills for an AI assistant: \`ledcraft\` designs, \`ledcraft-build\` builds |
 
