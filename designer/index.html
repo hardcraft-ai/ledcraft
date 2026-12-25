@@ -18,8 +18,9 @@
 <nav id="steps" aria-label="Steps">
   <ol>
     <li><button type="button" data-go="1"><i>1</i> <span>Your tank<small>size and wishes</small></span></button></li>
-    <li><button type="button" data-go="2"><i>2</i> <span>Boards and light<small>LEDs, light, circuit boards</small></span></button></li>
-    <li><button type="button" data-go="3"><i>3</i> <span>What it costs<small>makers compared, files</small></span></button></li>
+    <li><button type="button" data-go="2"><i>2</i> <span>Light and LEDs<small>how much, which colours, the day</small></span></button></li>
+    <li><button type="button" data-go="3"><i>3</i> <span>Make the boards<small>size, supply, routed here</small></span></button></li>
+    <li><button type="button" data-go="4"><i>4</i> <span>What it costs<small>makers compared, files</small></span></button></li>
   </ol>
   <button type="button" id="open">Open a saved design…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden>
 </nav>
@@ -47,12 +48,6 @@
       <label class="clustered">Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
       <label>From the edge <span><input type="number" data-at="lamp.margin" min="0" max="200"> cm</span></label>
       <label>Current <span><input type="number" data-at="drive.mA" min="50" max="3000" step="50"> mA</span></label>
-      <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
-      <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
-      <label class="wide" title="Boards over the tank need no soldering of wires and no heatsink. Small LED boards take fewer drivers in a large lamp, a heatsink, and wires to solder">Boards <select data-at="board.build"><option value="panels">Boards over the tank, joined by flat cables</option><option value="tiles">Small LED boards wired to a controller board</option><option value="one">Everything on one large aluminium board</option></select></label>
-      <label class="sheets" title="The largest board to have made. Makers take about 570 × 470 mm and more; to have the LEDs soldered by the maker, often 500 × 460 at most">Boards at most <span><input type="number" data-at="board.width" min="100" max="1500" step="10"> mm</span></label>
-      <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
-      <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
     </fieldset>
     <fieldset id="housing" data-steps="1"><legend>How it looks</legend>
       <label>Frame <select data-at="housing.frame"><option value="oak">Oak</option><option value="aluminium">Aluminium</option><option value="none">None: bare boards</option></select></label>
@@ -75,7 +70,15 @@
       <label class="wide">Camera <select data-at="camera"><option value="none">None</option><option value="side">At the end glass, sees in the dark</option></select></label>
       <p class="hint wide">For corals that spawn at night, a time-lapse, or who comes out when the light is off. It hangs on the rim, outside the water. The camera's own program is not written yet.</p>
     </fieldset>
-    <fieldset data-steps="3"><legend>What to price</legend>
+    <fieldset data-steps="3"><legend>Boards</legend>
+      <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
+      <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
+      <label class="wide" title="Boards over the tank need no soldering of wires and no heatsink. Small LED boards take fewer drivers in a large lamp, a heatsink, and wires to solder">Boards <select data-at="board.build"><option value="panels">Boards over the tank, joined by flat cables</option><option value="tiles">Small LED boards wired to a controller board</option><option value="one">Everything on one large aluminium board</option></select></label>
+      <label class="sheets" title="The largest board to have made. Makers take about 570 × 470 mm and more; to have the LEDs soldered by the maker, often 500 × 460 at most">Boards at most <span><input type="number" data-at="board.width" min="100" max="1500" step="10"> mm</span></label>
+      <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
+      <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
+    </fieldset>
+    <fieldset data-steps="4"><legend>What to price</legend>
       <label>Lamps <span><input type="number" data-at="order.lamps" min="1" max="100" step="1"></span></label>
       <label title="Tax on what you buy, where you live. Makers and parts sellers show prices without it">Tax <span><input type="number" data-at="order.tax" min="0" max="50" step="0.5"> %</span></label>
       <label class="wide">Soldering <select data-at="order.solder"><option value="self">I solder everything</option><option value="leds">The maker solders the LED side</option><option value="both">The maker solders both sides</option></select></label>
@@ -96,15 +99,15 @@
       <canvas id="tank" tabindex="0" role="img" aria-label="The tank and its light in three dimensions"></canvas>
       <p class="hint">Drag to turn. <label><input type="radio" name="look" value="eye" checked> as it looks</label> <label><input type="radio" name="look" value="par"> amount of light</label></p>
     </section>
-    <section class="view big" data-steps="2">
+    <section class="view big" data-steps="2 3" id="planview">
       <h2>From above <small id="planwhat"></small></h2>
       <canvas id="plan" role="img" aria-label="Light at the chosen depth, seen from above, with the LEDs"></canvas>
       <p class="hint"><label>Depth <input type="range" id="depth" min="0" step="1"> <output id="depthout"></output></label> <label><input type="checkbox" id="leds" checked> LEDs</label> <span class="clustered">Drag a cluster to move it; double-click adds one, or removes the one under it.</span></p>
       <div id="scale"></div>
     </section>
-    <section class="view wide" id="boardview" data-steps="2">
+    <section class="view wide" id="boardview" data-steps="3">
       <h2>Circuit boards <small id="boardsum"></small></h2>
-      <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
+      <p class="row"><button type="button" id="make" class="main">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
       <div id="wait" hidden>
         <p><b id="waitwhat"></b> <span id="waittime"></span></p>
         <div id="waitleds" aria-hidden="true"></div>
@@ -124,9 +127,9 @@
     <section class="view" data-steps="2"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
     <section class="view" data-steps="2"><h2>Colours in the water</h2><svg id="spec" role="img" aria-label="Spectrum at the surface and at the target depth"></svg></section>
     <section class="view" data-steps="2"><h2>In figures</h2><dl id="facts"></dl></section>
-    <section class="view" data-steps="1 2"><h2>Worth a look</h2><ul id="notes" class="notes"></ul></section>
-    <section class="view" data-steps="2"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
-    <section class="view wide" data-steps="3" id="costview">
+    <section class="view" id="look" data-steps="1 2 3"><h2>Worth a look</h2><ul id="notes" class="notes"></ul></section>
+    <section class="view big" data-steps="3"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
+    <section class="view wide" data-steps="4" id="costview">
       <h2>What it costs, about <small id="costwhat"></small></h2>
       <p id="costtotal"></p>
       <p class="hint" id="costnote"></p>
@@ -135,10 +138,10 @@
       <h3>On boards of other sizes <small>the whole lamp, at the cheapest maker</small></h3>
       <div class="scroll tall"><table id="sizes" class="money"></table></div>
     </section>
-    <section class="view big" data-steps="3"><h2>The lamp round the boards</h2><table id="makes" class="money"></table><table id="houserows" class="money"></table><table id="camerarows" class="money"></table></section>
-    <section class="view big" data-steps="3"><h2>Parts for the boards</h2><table id="partrows" class="money"></table><p class="hint" id="driversnote"></p></section>
-    <section class="view wide" data-steps="3" id="takeview"><h2>Take it with you</h2>
-      <p id="noboards" class="hint">No circuit boards are in it yet. <button type="button" id="toboards">Make the boards in step 2</button></p>
+    <section class="view big" data-steps="4"><h2>The lamp round the boards</h2><table id="makes" class="money"></table><table id="houserows" class="money"></table><table id="camerarows" class="money"></table></section>
+    <section class="view big" data-steps="4"><h2>Parts for the boards</h2><table id="partrows" class="money"></table><p class="hint" id="driversnote"></p></section>
+    <section class="view wide" data-steps="4" id="takeview"><h2>Take it with you</h2>
+      <p id="noboards" class="hint"><span id="noboardswhy"></span> <button type="button" id="toboards">Make the boards</button></p>
       <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button></p>
       <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, the housing with its cutting list and drawings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
       <p class="row"><button type="button" data-get="json">Design (JSON)</button><button type="button" data-get="board" disabled>Board (KiCad)</button><button type="button" data-get="skills">AI skills</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button></p>
