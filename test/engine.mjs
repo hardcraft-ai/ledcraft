@@ -62,15 +62,21 @@ for (const preset of Object.keys(PRESETS)) for (const shape of E.SHAPES) for (co
   assert.ok(E.design({ ...small, cooling: { sink: 3 } }).notes.some(n => /°C/.test(n.text)), 'a small heatsink is said');
   assert.throws(() => E.design({ board: { build: 'three' } }), /no build/);
 }
-// boards over the tank: none larger than asked, none on another, all of the lamp covered, the cables within their limit
+// boards over the tank: none larger than asked, none on another, all of the lamp covered, the joints within their limit
 for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], [150, 60], [400, 150]]) {
   const d = E.design({ tank: { shape, width, depth_front_back: depth } }), p = d.panels, what = `${shape} ${width} × ${depth}`;
   const whole = P.areaOf(P.inset(d.tank.outline, H.wall(d.housing))), sum = p.list.reduce((s, q) => s + P.areaOf(q.line), 0);
   assert.ok(sum <= whole + 0.01 && sum > 0.98 * whole, `${what}: ${sum} of ${whole} cm² covered`);
   for (const t of p.types) assert.ok(Math.max(t.w, t.h) <= 57.01 && Math.min(t.w, t.h) <= 47.01, `${what}: ${t.w} × ${t.h}`);
-  assert.deepEqual([...p.order].sort((a, b) => a - b), p.list.map((_, i) => i), `${what}: every board on the cable`);
-  assert.deepEqual(p.groups.flatMap(g => g.boards), p.order); assert.ok(p.groups.every(g => g.boards.includes(g.feed) && g.worst <= P.CABLE.amps), `${what}: cable`);
-  assert.equal(p.cables.filter(c => c.cut).length, p.groups.length - 1); assert.equal(p.list[p.master].row, Math.min(...p.list.map(q => q.row)), 'the controller at the back');
+  assert.deepEqual(p.groups.flatMap(g => g.boards).sort((a, b) => a - b), p.list.map((_, i) => i), `${what}: every board fed`); assert.equal(p.links.length, p.list.length - 1);
+  const met = new Set([p.master]); for (let k = 0; k < p.list.length; k++) for (const l of p.links) if (met.has(l.from) || met.has(l.to)) { met.add(l.from); met.add(l.to); } assert.equal(met.size, p.list.length, `${what}: every board joined`);
+  assert.ok(p.groups.every(g => g.boards.includes(g.feed) && g.worst <= P.LINK.amps + 1e-9), `${what}: a joint's current`);
+  assert.equal(p.links.filter(c => c.cut).length, p.groups.length - 1); assert.equal(p.list[p.master].row, Math.min(...p.list.map(q => q.row)), 'the controller at the back');
+  for (const l of p.links) {                  // plug and socket face each other
+    const j = (i, side) => { const q = p.list[i], t = p.types[q.type].joints.find(x => x.side === side); assert.ok(t.on.includes(i)); return q.at[side === 'right' || side === 'left' ? 1 : 0] + t.off; };
+    near(j(l.from, l.side), j(l.to, { right: 'left', front: 'back' }[l.side]), 0.006, `${what}: a joint`);
+  }
+  for (const s of d.strings) assert.ok(s.volts >= 6, `${what}: ${s.id} has ${s.volts} V`);
   for (const l of d.leds) { const s = p.list[l.cluster - 1].line; assert.ok(E.inside(s, l.x, l.y) && E.toEdge(s, l.x, l.y) > 0.8, `${what}: an LED on its board`); }
 }
 {
@@ -111,7 +117,7 @@ for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], 
   assert.equal(D({ board: { build: 'tiles' } }), null); assert.equal(D({ housing: { frame: 'none' } }).house, null);
   const all = C.sizes({ tank: { width: 100 } }, E.design); assert.ok(all.length > 1 && all.every(s => s.total.low > 0)); assert.ok(!/NaN|undefined/.test(C.report(E.design({ tank: { width: 100 }, camera: 'side' }))));
   assert.match(C.report(E.design({ tank: { width: 120 } })), /\*\*These boards are too large/);
-  for (const [bad, what] of [[{ order: { lamps: 0 } }, /order.lamps/], [{ order: { solder: 'magic' } }, /order.solder/], [{ order: { housing: 'x' } }, /order.housing/], [{ order: { tax: -1 } }, /order.tax/], [{ camera: 'top' }, /camera/]]) assert.throws(() => E.design(bad), what);
+  for (const [bad, what] of [[{ order: { lamps: 0 } }, /order.lamps/], [{ order: { assembled: 0 } }, /order.assembled/], [{ order: { solder: 'magic' } }, /order.solder/], [{ order: { housing: 'x' } }, /order.housing/], [{ order: { tax: -1 } }, /order.tax/], [{ camera: 'top' }, /camera/]]) assert.throws(() => E.design(bad), what);
 }
 // the camera hangs on an end of the tank, whatever its shape, and looks inwards
 for (const s of ['rect', 'bow', 'corner', 'round', 'hex', 'trapezoid', 'l']) { let o; try { o = E.design({ tank: { shape: s, width: 90, depth_front_back: 60 } }).tank.outline; } catch { continue; } const c = camera(o); assert.ok(E.inside(o, c.at[0] - 2 * c.out[0], c.at[1] - 2 * c.out[1]) && !E.inside(o, c.at[0] + 2 * c.out[0], c.at[1] + 2 * c.out[1]), s); assert.ok(Math.abs(c.out[0]) > 0.6, s); }

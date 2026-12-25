@@ -39,9 +39,12 @@ export const PRESETS = {
 
 // How a driver's dimming input is fed from the controller's pin: ++ch N HZ OFF LO HI (duties in %), and the least light it
 // gives before it is off, in %
+// The ready-made module on the boards, from its data sheet (docs/wiring.md): the makes, mA; what it takes in, V; what it keeps for itself;
+// the least a string may take; the warmest air it is meant for, °C
+export const MODULE = { mA: [350, 500, 700, 1050], from: 10, to: 56, drop: 4, least: 6, air: 50 };
 export const DRIVERS = {
   analog: { name: 'Analog input, 0.4 to 2.5 V (AL8862 kind)', hz: 100000, off: 0, lo: 12.1, hi: 75.8, floor: 10 },
-  pwm:    { name: 'PWM input, 1 kHz (ready-made modules, LDD-H kind)', hz: 1000, off: 0, lo: 0, hi: 100, floor: 0 },
+  pwm:    { name: 'PWM input, 1 kHz (ready-made modules, NLDD-H kind)', hz: 1000, off: 0, lo: 0, hi: 100, floor: 0 },
   deep:   { name: 'Fast PWM input, 20 kHz, dims to 0.1 % (MP24881 kind)', hz: 20000, off: 0, lo: 0, hi: 100, floor: 0.1 },
 };
 
@@ -49,8 +52,8 @@ export const DRIVERS = {
 // (test/thermal.mjs works it out); led: from the light-giving chip to the pad, K/W, on the careful side of 3535 parts
 // ("rth" in an emitter of your own); joint: a board's contact to the heatsink with paste, K·cm²/W; sheet: what a
 // square metre of level plate gives to still air, both sides together, W/K, painted or anodised and bare.
-// fr4: two copper layers of an ordinary board, W/K for a square of it; the spot under an LED, m; a driver's loss, W and share.
-export const HEAT = { pad: { panels: 19, tiles: 15, one: 19 }, fr4: { copper: 0.022, spot: 0.004, driver: [0.3, 0.05] }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110,
+// fr4: two copper layers of an ordinary board, W/K for a square of it; the spot under an LED, m; a driver's loss, W for a volt of supply: idle, at work, and for an ampere.
+export const HEAT = { pad: { panels: 19, tiles: 15, one: 19 }, fr4: { copper: 0.022, spot: 0.004, driver: [0.002, 0.001, 0.03] }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110,
   // in the housing, W/m²K: air above the boards, still, and blown by a fan in the middle of a square (that figure over the square's side in m); radiation to a dark or wooden face and to anodised or painted
   // metal; still air over the shield; the lid's and the shield's outer faces. W/mK of the lid's stuff; J/m³K of air
   house: { still: 2, blown: 1.9, radiant: 5.8, metal: 5, pocket: 1.6, outside: 9, under: 8, aluminium: 160, plywood: 0.13, air: 1150 } };

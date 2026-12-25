@@ -95,9 +95,9 @@ remembers parts, if the user has it.
 ## 6. What it costs
 
 `node tools/ledcraft.mjs cost design.json` gives boards and soldering by maker, parts, housing, camera, and the same lamp on boards of other sizes. Ask first who
-solders and who builds: `"order": { "lamps": 1, "solder": "self" | "leds" | "both", "housing": "self" | "cut" | "made", "tax": 25 }`. Give the range, not one figure, and say
+solders and who builds: `"order": { "lamps": 1, "assembled": 1, "solder": "self" | "leds" | "both", "housing": "self" | "cut" | "made", "tax": 25 }`. `assembled` is how many of each kind of board the maker solders. Give the range, not one figure, and say
 that it is an estimate from the day it names; rows marked guess were asked of nobody. Smaller boards may be cheaper though they take more drivers:
-show that table. Ask the makers with the real files before anything is ordered, and look for the driver modules first (see `ledcraft-build`).
+show that table. Ask the makers with the real files before anything is ordered.
 
 ## 7. Hand over
 

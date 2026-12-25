@@ -10,11 +10,11 @@ export const MAKES = { self: 'I saw, drill and build it', cut: 'Lid and shield c
 const between = (table, x) => { if (x <= table[0][0]) return table[0][1]; for (let i = 1; i < table.length; i++) { const [a, p] = table[i - 1], [b, q] = table[i]; if (x <= b || i === table.length - 1) return p + (q - p) * (x - a) / (b - a); } };
 // a: m² of one board; n: boards ordered. Fitted to what the makers' own calculators gave for 2 layers of 1.6 mm FR-4, green
 export const FABS = {
-  jlcpcb: { name: 'JLCPCB', from: 'China', link: 'https://cart.jlcpcb.com/quote', set: 5, most: [670, 600], solders: [500, 460],
+  jlcpcb: { name: 'JLCPCB', from: 'China', link: 'https://cart.jlcpcb.com/quote', set: 5, most: [670, 600], solders: [500, 460], least: 2,
     boards: (a, n) => 3.73 + 89.9 * a * n + between([[0.0625, 0], [0.0782, 9.8], [0.09, 18.95], [0.1009, 27.82], [0.12, 44.25], [0.135, 57.97], [0.16, 82.24], [0.2018, 127.14], [0.2168, 144.6], [0.266, 206.77]], a) * (1 + 0.27 * (n - 5) / 5),
     // its fees for smaller boards of ours: setting up, stencil, a fee for each kind of part, a fixture for the second side
     solder: (kinds, both) => both ? 90 + 2.75 * kinds : 36 + 2.75 * kinds, solderBy: 'guess', ship: kg => 24 + 8.4 * kg },
-  pcbway: { name: 'PCBWay', from: 'China', link: 'https://www.pcbway.com/orderonline.aspx', set: 5, most: null, solders: [500, 460],
+  pcbway: { name: 'PCBWay', from: 'China', link: 'https://www.pcbway.com/orderonline.aspx', set: 5, most: null, solders: [500, 460], least: 1,
     boards: (a, n) => USD * between([[0.06, 110], [0.0625, 112.73], [0.09, 150.68], [0.16, 242.85], [0.2018, 283.54]], a) * (1 + 0.38 * (n - 5) / 5),
     solder: (kinds, both) => USD * 88 * (both ? 1.5 : 1), solderBy: 'read', ship: kg => USD * Math.max(40, 24 + 11 * kg) },
   aisler: { name: 'AISLER', from: 'Europe', link: 'https://aisler.net/products/boards', set: 3, most: null, solders: null,
@@ -23,13 +23,11 @@ export const FABS = {
 // one piece, before tax, at a large parts seller
 const PART = { royal: [1.43, 'read'], violet: [3.99, 'read'], blue: [1.65, 'read'], green: [1.87, 'read'], red: [2.17, 'read'], coolwhite: [1.82, 'read'], led: [2.2, 'guess'], driver: [5.27, 'read'], pico: [7.74, 'read'] };
 export const NO_TOTAL = 'These boards are too large for the makers here to solder: take a smaller size below, or solder them yourself';
-// said wherever the drivers are priced
-export const DRIVERS_GOING = 'Look for the driver modules first: the surface-mounted kind the boards are made for is going out of production, and large sellers have none. The price is that of its successor, which has pins and does not fit these boards yet.';
 const row = (what, count, low, high = low, by = 'guess') => ({ what, count, low, high, by });
 const sum = rows => ({ low: rows.reduce((s, r) => s + r.low, 0), high: rows.reduce((s, r) => s + r.high, 0) });
 
 function boardsAt(d, id, order) {
-  const f = FABS[id], lamps = order.lamps, notes = []; let boards = 0, solder = 0, kg = 0, spare = 0, why = null;
+  const f = FABS[id], lamps = order.lamps, notes = []; let boards = 0, solder = 0, kg = 0, spare = 0, why = null, assembled = 0, rest = 0;
   for (const t of d.panels.types) {
     const w = Math.max(t.w, t.h) * 10, h = Math.min(t.w, t.h) * 10, a = w * h / 1e6, need = t.boards.length * lamps, n = Math.ceil(need / f.set) * f.set;
     if (f.most && (w > f.most[0] || h > f.most[1])) return { id, ...f, total: null, why: `takes ${f.most[0]} × ${f.most[1]} mm at most` };
@@ -37,9 +35,12 @@ function boardsAt(d, id, order) {
     if (order.solder !== 'self') {
       if (!f.solder) { why = 'without soldering: ask them for a quote'; continue; }
       if (w > f.solders[0] || h > f.solders[1]) { why = `solders boards of ${f.solders[0]} × ${f.solders[1]} mm at most: make them smaller`; continue; }
-      solder += f.solder(d.channels.length + (order.solder === 'both' ? 16 : 0), order.solder === 'both');
+      // so many of each kind are soldered by the maker, no fewer than it takes on; one that is not needed has its LEDs all the same
+      const made = Math.min(n, Math.max(f.least, Math.min(need, order.assembled))), each = t.leds.reduce((s, l) => s + (PART[l.channel] || PART.led)[0], 0);
+      solder += f.solder(d.channels.length + (order.solder === 'both' ? 16 : 0), order.solder === 'both') + Math.max(0, made - need) * each; assembled += made; if (need > made) rest += need - made;
     }
   }
+  if (solder && !why) notes.push(`${assembled} soldered${rest ? `, ${rest} more left for you to solder` : ''}`);
   if (spare) notes.push(`${spare} board${spare > 1 ? 's' : ''} left over: they come in sets of ${f.set}`);
   if (!f.most) notes.push('ask whether boards of this size are taken');
   const ship = f.ship(kg), rows = [row('Boards', null, boards * 0.95, boards * 1.15, 'read'), ...(solder && !why ? [row('Soldering', null, solder, solder * (f.solderBy === 'read' ? 1.3 : 1.6), order.solder === 'both' ? 'guess' : f.solderBy)] : []), row('Shipping', null, ship, ship * 1.2, 'read')];
@@ -51,7 +52,7 @@ function parts(d, order) {
   const k = d.strings.length * n; out.push(row('LED driver modules', k, k * PART.driver[0] * 0.85, k * PART.driver[0] * 1.5, PART.driver[1]));
   out.push(row('Raspberry Pi Pico 2 W and its sockets', n, n * 9, n * 13, 'read'), row('5 V converter', n, n * (plug ? 7.5 : 16.2), n * (plug ? 9 : 18), 'read'));
   out.push(row(plug ? 'Jacks, fuse, protection' : 'Terminals, fuse, protection', feeds * n, feeds * n * 6, feeds * n * 11, 'read'), row('Resistors, capacitors, headers, thermometer', null, (4 + 1.5 * p.list.length) * n, (8 + 3 * p.list.length) * n));
-  if (many) out.push(row('Flat cables, 16-way', p.cables.length * n, p.cables.length * n * 2, p.cables.length * n * 5));
+  if (many) out.push(row('Pin and socket strips between the boards, pairs', p.links.length * n, p.links.length * n * 1.5, p.links.length * n * 4));
   out.push(W <= 120 ? row(`Power supply, ${d.drive.supply} V, 120 W`, n, 43 * n, 50 * n, 'read') : row(`Power supply, ${d.drive.supply} V, ${W} W or more`, n, 0.3 * W * n, 0.5 * W * n));
   return out;
 }
@@ -112,8 +113,6 @@ ${c.fabs.map(f => { const g = w => { const r = f.rows?.find(q => q.what === w); 
 |---|---|---|
 ${table(c.parts.rows)}
 | **Together** | **${range(c.parts.total)}** | |
-
-**${DRIVERS_GOING}**
 ${c.house ? `
 ## Housing
 

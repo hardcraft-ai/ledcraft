@@ -73,7 +73,7 @@
     <fieldset data-steps="3"><legend>Boards</legend>
       <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
       <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
-      <label class="wide" title="Boards over the tank need no soldering of wires and no heatsink. Small LED boards take fewer drivers in a large lamp, a heatsink, and wires to solder">Boards <select data-at="board.build"><option value="panels">Boards over the tank, joined by flat cables</option><option value="tiles">Small LED boards wired to a controller board</option><option value="one">Everything on one large aluminium board</option></select></label>
+      <label class="wide" title="Boards over the tank need no soldering of wires and no heatsink. Small LED boards take fewer drivers in a large lamp, a heatsink, and wires to solder">Boards <select data-at="board.build"><option value="panels">Boards over the tank, that plug into each other</option><option value="tiles">Small LED boards wired to a controller board</option><option value="one">Everything on one large aluminium board</option></select></label>
       <label class="sheets" title="The largest board to have made. Makers take about 570 × 470 mm and more; to have the LEDs soldered by the maker, often 500 × 460 at most">Boards at most <span><input type="number" data-at="board.width" min="100" max="1500" step="10"> mm</span></label>
       <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
@@ -81,6 +81,7 @@
     <fieldset data-steps="4"><legend>What to price</legend>
       <label>Lamps <span><input type="number" data-at="order.lamps" min="1" max="100" step="1"></span></label>
       <label title="Tax on what you buy, where you live. Makers and parts sellers show prices without it">Tax <span><input type="number" data-at="order.tax" min="0" max="50" step="0.5"> %</span></label>
+      <label class="wide soldered" title="A maker solders a few of a set and leaves the rest bare. Some take two at the least">Soldered by the maker <span><input type="number" data-at="order.assembled" min="1" max="100" step="1"> of each kind of board</span></label>
       <label class="wide">Soldering <select data-at="order.solder"><option value="self">I solder everything</option><option value="leds">The maker solders the LED side</option><option value="both">The maker solders both sides</option></select></label>
       <label class="wide housed">Housing <select data-at="order.housing"><option value="self">I saw, drill and build it</option><option value="cut">Lid and shield cut to order, I build it</option><option value="made">A workshop builds it</option></select></label>
     </fieldset>
@@ -116,7 +117,7 @@
       </div>
       <p class="hint" id="boardwhat"></p>
       <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
-      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
+      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and plug into each other edge to edge: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>
     </section>
     <section class="view wide" id="dayview" data-steps="2">
@@ -139,7 +140,7 @@
       <div class="scroll tall"><table id="sizes" class="money"></table></div>
     </section>
     <section class="view big" data-steps="4"><h2>The lamp round the boards</h2><table id="makes" class="money"></table><table id="houserows" class="money"></table><table id="camerarows" class="money"></table></section>
-    <section class="view big" data-steps="4"><h2>Parts for the boards</h2><table id="partrows" class="money"></table><p class="hint" id="driversnote"></p></section>
+    <section class="view big" data-steps="4"><h2>Parts for the boards</h2><table id="partrows" class="money"></table></section>
     <section class="view wide" data-steps="4" id="takeview"><h2>Take it with you</h2>
       <p id="noboards" class="hint"><span id="noboardswhy"></span> <button type="button" id="toboards">Make the boards</button></p>
       <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button></p>

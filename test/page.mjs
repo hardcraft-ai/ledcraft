@@ -123,7 +123,7 @@ try {
   await shows('the first board in PCBCraft\'s view, with 3D models', 'LDD', 2);
   assert.equal(await run('document.getElementById("boardnotes").textContent.includes("flat instead")'), false, 'seen in 3D');
   assert.equal(await run('document.querySelectorAll("#which input").length'), 2, 'two boards to choose from');
-  assert.match(await run('document.getElementById("boardsum").textContent'), /^2 boards over the tank.*flat cables: \d+ × \d+ mm/, 'what the lamp is made of');
+  assert.match(await run('document.getElementById("boardsum").textContent'), /^2 boards over the tank.*each other: \d+ × \d+ mm/, 'what the lamp is made of');
   assert.match(await run('document.getElementById("boardwhat").textContent'), /^Board A: \d+ × \d+ mm/, 'which board is shown');
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-control.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
   await run('document.querySelectorAll("#which input")[1].click()'); await shows('the other board', 'LED', 3);

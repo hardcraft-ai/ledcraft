@@ -10,8 +10,7 @@ Pico GP28 ──► fan speed, through a transistor            GP27, GP1 ◄─�
 all grounds joined at one point
 ```
 
-Or let the design page make the boards: they cover the tank, carry all of this, and join with ready-made flat cables in the order `wiring.md`
-in the package gives. Then there is nothing to wire but the supply: [hw/README.md](../hw/README.md).
+Or let the design page make the boards: they cover the tank, carry all of this, and plug into each other as `wiring.md` in the package tells. Then there is nothing to wire but the supply: [hw/README.md](../hw/README.md).
 
 ## Supply
 
@@ -23,19 +22,20 @@ and half an ampere: enough for the Pico, not for the LEDs.
 
 | `driver` | Example | Dimming | Good for |
 |---|---|---|---|
-| `pwm` | Mean Well LDD-H module ([data sheet](https://www.meanwell.com/Upload/PDF/LDD-H/LDD-H-SPEC.PDF)) | 1 kHz straight from the pin, 0 to 100 % | The first lamp: no soldering of small parts. A camera may see stripes. The current is fixed by the model: set `mA` to it. Sold today: NLDD-H, the successor, with pins |
+| `pwm` | Mean Well NLDD-H module, with pins ([data sheet](https://www.meanwell.com/Upload/PDF/NLDD-H/NLDD-H-SPEC.PDF)); NLDD-HW with wires | 1 kHz straight from the pin, 0 to 100 % | The first lamp: no soldering of small parts. A camera may see stripes. The current is fixed by the model: set `mA` to it. **A string of 6 V or more** |
 | `analog` | Diodes AL8862 ([data sheet](https://www.diodes.com/assets/Datasheets/AL8862.pdf)) | 0.4 to 2.5 V from the pin through a filter, 10 to 100 %, then off | Steady current, nothing for a camera to see. No moonlight, a step at dawn |
 | `deep` | MPS MP24881 ([data sheet](https://www.farnell.com/datasheets/4555683.pdf)) | fast PWM of 10 kHz or more, down to 0.1 % | Moonlight and a smooth dawn on your own board |
 
 **One driver per string, never strings in parallel.** The strings of a channel share its dimming pin.
 An AL8862 string hangs between the driver and the supply, so every string needs both its wires; no common minus.
 
-**A pull-down on every dimming pin: 10 kΩ from the Pico's pin to ground.** An LDD-H with its dimming input open gives
+**A pull-down on every dimming pin: 10 kΩ from the Pico's pin to ground.** An NLDD-H with its dimming input open gives
 full light, and the pins are not driven while the Pico starts or is being programmed. With a filter, the pull-down goes on the
 Pico's side of the filter's resistor. For `analog` the filter is 10 kΩ and 1 µF: check with a meter that the input
 sees 0 V at 0 % and about 2.5 V at 100 %, and correct `++ch` if not.
 
-The driver takes at least 3 V from the supply: the engine lets a string have 85 % of the supply's voltage.
+The driver keeps 4 V of the supply: the engine lets a string have 85 % of the supply's voltage and leaves 4 V at least, 5.2 V behind a round plug.
+The data sheet does not say how much current the dimming input gives out when it is held low. **Measure it with the first module**: with 10 kΩ to ground it must stay below 0.8 V.
 
 ## Heat
 
