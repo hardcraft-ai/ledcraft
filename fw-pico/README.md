@@ -22,6 +22,7 @@ first two in the browser. Wi-Fi: `++wifi` over USB or Bluetooth (`++help`). With
 | `++moon [N LEVEL]` | moonlight on channel N, LEVEL % at full moon; 0 none |
 | `++heat [WARM HOT LEVEL]` | °C where dimming starts and ends, % left then and without a sensor |
 | `++temps [N]` | how many thermometers, 1 to 8: one on each LED board, joined to GP26 by a 74HC4051 that GP10 to GP12 steer. The hottest counts; if any is missing, the lamp stays at `++heat`'s level. `++lamp` shows them all |
+| `++fan [N FROM FULL]` | N fans, 0 to 2: start at FROM °C, full speed at FULL °C. PWM on GP28 through a transistor, turn signals on GP27 and GP1. `++lamp` tells speed, turns a minute and `stuck`; with a stuck fan the lamp dims 10 °C earlier |
 | `++noclock [LEVEL]` | % of the curve's highest levels while the time is not known; 0, dark, by default |
 | `++time [UNIX]`, `++utc [MINUTES]` | the clock; the lamp's day against UTC, no summer time |
 | `++set L1 L2 … [for SECONDS]` | these levels for a while (an hour), then the curve again; `++auto` at once |

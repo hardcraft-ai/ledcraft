@@ -6,6 +6,7 @@
 closed mains supply, 48 V DC ──► one LED driver per string ──► LEDs in series, on small aluminium boards or stars
                              └─► 5 V converter ──► Pico 2 W (VSYS)
 Pico GP2 … GP9 ──► dimming inputs, channels 1 … 8        GP26 ◄── temperature of the LED board
+Pico GP28 ──► fan speed, through a transistor            GP27, GP1 ◄── fan 1, fan 2 turn signal
 all grounds joined at one point
 ```
 
@@ -48,6 +49,19 @@ carries the LED boards too: M3 screws and a thin layer of heat paste under each.
 **A thermometer on every small LED board**, because one badly seated board gets hot alone: a 10 kΩ NTC (B 3950) to ground, 10 kΩ to 3.3 V, read
 at GP26. With more than one, a 74HC4051 chooses which: GP10 to GP12 steer it, `++temps N` says how many there are. The firmware goes by the
 hottest: it dims from 60 °C, down to 20 % at 75 °C, and goes to 20 % if any is missing: **without its thermometers the lamp stays at 20 %.**
+
+## The fan, and a place for a panel
+
+The boards over the tank have these ready; with other ways to build, wire them if you want them.
+
+- **Fan:** 80 mm, **5 V**, four pins: ground, 5 V, turn signal, speed. The speed input is pulled up inside the fan. GP28 pulls it down through a
+  small transistor (2N7002), 25 kHz: so the signal is upside down, and **a controller that is dead or restarting lets the fan run at full speed**.
+  The turn signal gives two pulses a turn, with a pull-up of 10 kΩ to 3.3 V. `++fan 1 38 52`: one fan, starts at 38 °C, full at 52 °C. A fan that ought to turn and does not is told
+  by `++lamp`, and the lamp then starts to dim 10 °C earlier.
+- **5 V:** the boards make it from the supply themselves, 0.5 A in all: the Pico takes up to 0.3 A at its peaks, a fan 0.15 A at most. Two fans together
+  with Wi-Fi at its busiest are at the limit: take fans of 0.1 A or less.
+- **J63, for a panel later:** a box header of 2 × 5 pins with 3.3 V, ground, a display's SCK GP22, MOSI GP19, CS GP21 and DC GP20, and a
+  knob's A GP10, B GP11 and push GP12. The firmware does not use it yet.
 
 ## Above salt water
 

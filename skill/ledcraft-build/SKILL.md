@@ -31,7 +31,7 @@ Read [hw/README.md](../../hw/README.md) first: what each part is there for, and 
 driver module is made for (300, 350, 500, 600, 700 or 1000 mA).
 
 1. `node tools/ledcraft.mjs board design.json kicad`. Every line with `WRONG` is mended in the design, and the board made again.
-2. **Supply:** 10 to 24 V gives two round jacks, either polarity, and 5 V made on the board. More gives terminals, and 5 V must be brought too. For an old laptop supply:
+2. **Supply:** one supply for the whole lamp. 10 to 24 V gives two round jacks, either polarity; more gives terminals. The boards over the tank make their own 5 V. For an old laptop supply:
    `"supply": 19`, and compare the amperes in the README of the board with the controller with the supply's label.
 3. **The LED chosen decides the pads.** Hold its data sheet against `LED_3535`: size, which side is +, and that the heat pad is not joined to
    either. If they differ, change the pads in `LED` in `designer/board.js` and make the board again.
@@ -41,7 +41,19 @@ driver module is made for (300, 350, 500, 600, 700 or 1000 mA).
 5. **Before ordering:** fill the zones, run KiCad's checks, have someone review them. Boards over the tank: FR-4, 2 layers. Boards of one
    kind are alike, but `parts.csv` has parts for the controller's board alone. Small LED boards: aluminium, 1 layer, one for each cluster. For one large board ask the maker about two layers with the metal **at the bottom**, the vias and the size. Say that no such board
    has been built yet.
-6. **Heat:** boards over the tank need moving air above and below, nothing else. For the other two `show` gives the heatsink: paste and four screws under every LED board; the thermometer of each to the controller, as `wiring.md` says.
+6. **Heat:** boards over the tank need the housing's fan, or as bare boards moving air above and below, nothing else. For the other two `show` gives the heatsink: paste and four screws under every LED board; the thermometer of each to the controller, as `wiring.md` says.
+
+## The housing
+
+`node tools/ledcraft.mjs housing design.json housing` (it is in the ZIP too, under `housing/`) gives a README with the order of work, `cutlist.csv`, `shopping.csv`, and the
+lid and shield as DXF for a laser cutter and SVG to print 1:1. Go through it with the user:
+
+1. **What do they have?** A mitre saw and clamps are enough for oak. The lid and shield can be ordered cut. Without tools: ask a joiner, with the same files.
+2. **Measure the tank first**, the outer edges of the glass and the braces: legs of 3 mm bar go outside the glass, and need room there.
+3. **Boards before wood.** Order the lid when the boards are final: its holes come from them. A board moved by hand moves its holes when the files are made from the same package.
+4. The fan is a **5 V** one with four pins and blows **down into** the lamp: room air in, damp out. Below the fan nothing taller than 15 mm.
+5. Weight is in the README: a lamp on wires hangs from the ceiling's structure, not from the panelling, and by two ways each able to hold it.
+6. Nobody has built one: check every size against the parts in hand before sawing, and send back what was wrong.
 
 ## Choose the controller
 
@@ -79,6 +91,7 @@ Send the lines of `lamp.txt` one by one over USB or Bluetooth, and wait for `ok`
 |---|---|
 | Dark, `"mode":"no clock"` | no time: Wi-Fi, or `++time`; `++noclock` for the next power cut |
 | Never above 20 %, `"temp_c":null` | a thermometer is missing or broken: `temps_c` shows which. `++temps` must be the number there really is |
+| `"stuck":true` under `fan` | the fan's plug, dust, a 12 V fan, or one without a turn signal; no fan at all: `++fan 0` |
 | One figure of `temps_c` well above the others | that LED board: screws, paste, air blocked |
 | Boards after one place are dark or dim | the flat cable there: pin 1 to pin 1, wires 1 to 4 cut only where `wiring.md` says, and supply on every board it names |
 | Fuse F1 blows at full power | the current: a fuse carries three quarters of its figure for good. A higher supply voltage; never a larger fuse behind the round jacks |
