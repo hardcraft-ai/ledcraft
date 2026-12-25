@@ -138,8 +138,10 @@ try {
   await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');
   const kept = await design();
   await step(2); await next(); await rest(300); assert.ok(await run('document.getElementById("wait").hidden && document.getElementById("boardnow").textContent.startsWith("✓")'), 'boards made for this design are kept');
+  assert.deepEqual([await shown('#make'), await shown('#again')], [false, false], 'nothing more to press when the boards came out right');
   await set('[data-at="tank.width"]', '70');
   assert.match(await run('document.getElementById("boardnow").textContent'), /has changed/);
+  await step(3); assert.deepEqual([await shown('#make'), await shown('#again')], [true, false], 'a changed design can be made anew');
   await step(2); await next(); await until('a changed design is made anew', busy); await run('document.getElementById("make").click()'); await until('stopped again', `!(${busy})`);
   await give('all.zip', 'saved["Nano-ra-f.zip"]');
   await until('the ZIP opens', 'document.getElementById("took").textContent.startsWith("Opened all.zip: the design and its board")');

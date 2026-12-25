@@ -363,7 +363,8 @@ const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 
 function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
   document.querySelector('[data-get=board]').disabled = !made; $('noboards').hidden = made?.of === isFor(); $('noboardswhy').textContent = made ? 'The boards were made before you changed the design: make them again.' : 'No circuit boards are in it yet.';
-  $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
+  $('again').hidden = !wrong || busy; $('make').hidden = !!made && !busy && !wrong && made.of === isFor(); // boards that came out right need no button
+  $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
   if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : `✓ All connected${made.took ? `, routed in ${made.took}` : ''}. Not built or tested by anyone yet.`;
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
 }
