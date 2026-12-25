@@ -14,8 +14,8 @@ const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's v
 export const SHAPES = ['rect', 'trapezoid', 'corner', 'bow', 'round', 'ell'];
 export function shape(kind, a, b, back) {
   const rnd = v => Math.round(v * 10) / 10;
-  if (kind === 'corner') return [[0, 0], [a, 0], [0, b]];
-  if (kind === 'bow') return [[0, 0], [a, 0], [a, b * 0.75], ...[1, 2, 3, 4, 5].map(i => [rnd(a - a * i / 6), rnd(b * (0.75 + 0.25 * Math.sin(Math.PI * i / 6)))]), [0, b * 0.75]];
+  if (kind === 'corner') return [[0, b], [0, 0], [a, b]];                                  // the front is at y = 0: the right angle stands in the room's corner
+  if (kind === 'bow') return [[a, b], [0, b], [0, rnd(b * 0.25)], ...[1, 2, 3, 4, 5].map(i => [rnd(a * i / 6), rnd(b * 0.25 * (1 - Math.sin(Math.PI * i / 6)))]), [a, rnd(b * 0.25)]];
   if (kind === 'round') return Array.from({ length: 24 }, (_, i) => [rnd(a / 2 + a / 2 * Math.cos(i * Math.PI / 12)), rnd(b / 2 + b / 2 * Math.sin(i * Math.PI / 12))]);
   if (kind === 'trapezoid') { const c = back ?? 0.6 * a, m = Math.max(a, c) / 2; return [[rnd(m - a / 2), 0], [rnd(m + a / 2), 0], [rnd(m + c / 2), b], [rnd(m - c / 2), b]]; }      // `back`: the width at the back
   if (kind === 'ell') return [[0, 0], [a, 0], [a, b / 2], [a / 2, b / 2], [a / 2, b], [0, b]];

@@ -29,9 +29,10 @@ svg { width: 100%; height: 15rem; display: block; overflow: visible; } #day { he
 dl { display: grid; grid-template-columns: 1fr auto; gap: .25rem .8rem; margin: 0; } dt { color: var(--dim); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .notes { margin: 0; padding: 0; list-style: none; display: grid; gap: .5rem; } .notes li::before { content: "△ "; } .notes li.bad { color: var(--bad); font-weight: 600; } .notes li.bad::before { content: "✕ "; } .notes li.good::before { content: "✓ "; color: var(--green); }
 .scroll { max-height: 17rem; overflow: auto; } pre { font: .78rem/1.5 ui-monospace, Menlo, monospace; background: var(--back); border-radius: .4rem; padding: .6rem; margin: .5rem 0 0; } .row { display: flex; flex-wrap: wrap; gap: .5rem; } .view p { margin: .3rem 0; }
+canvas#whole { height: clamp(20rem, 66vh, 54rem); border-radius: .4rem; background: #b9a985; } #housing input[type=checkbox] { accent-color: var(--green); }
 #tip { position: fixed; z-index: 9; pointer-events: none; background: var(--ink); color: var(--face); font-size: .82rem; padding: .3rem .55rem; border-radius: .35rem; white-space: pre; }
 @media (max-width: 80rem) { .view { grid-column: span 6; } }
-@media (max-width: 60rem) { main { grid-template-columns: 1fr; } .view, .view.big { grid-column: 1 / -1; } canvas { height: 20rem; } }
+@media (max-width: 60rem) { main { grid-template-columns: minmax(0, 1fr); } #views { display: contents; } #wholeview { order: -1; } .view, .view.big { grid-column: 1 / -1; } canvas { height: 20rem; } }
 #pcb { display: block; width: 100%; height: min(75vh, 44rem); border: 0; border-radius: .4rem; background: #0b0e14; } #pcb[hidden] { display: none; } #boardview .row { align-items: center; } #boardnow { color: var(--dim); font-size: .86rem; } button.main { background: var(--green); color: #fffaf0; border-color: var(--green); font-weight: 600; } button:disabled { opacity: .5; cursor: default; } #took:empty, .notes:empty { display: none; } #boardview .notes { margin-top: .5rem; }
 body.over::after { content: "Drop it: ZIP, design or board"; position: fixed; inset: 1rem; display: grid; place-items: center; font-size: 2rem; background: #f4eddce6; border: 3px dashed var(--green); border-radius: 1rem; z-index: 20; }
 

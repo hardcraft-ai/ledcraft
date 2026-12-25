@@ -7,6 +7,7 @@
 <meta name="description" content="Draw your tank, choose what lives in it, and see the LEDs, the light in the water and the parts of a lamp made for it.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232348d8'/><circle cx='8' cy='8' r='3' fill='%23f4eddc'/></svg>">
 <link rel="stylesheet" href="designer.css">
+<script type="importmap">{ "imports": { "three": "./viewer/vendor/three.module.js" } }</script>
 </head>
 <body>
 <header>
@@ -44,6 +45,13 @@
       <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
     </fieldset>
+    <fieldset id="housing"><legend>Housing</legend>
+      <label>Frame <select data-at="housing.frame"><option value="oak">Oak</option><option value="aluminium">Aluminium</option><option value="none">None: bare boards</option></select></label>
+      <label class="housed">Lid <select data-at="housing.lid"><option value="aluminium">Aluminium</option><option value="plywood">Plywood</option></select></label>
+      <label class="housed">It stands or hangs <select data-at="housing.hang"><option value="legs">On legs on the glass</option><option value="wires">On wires from the ceiling</option></select></label>
+      <label class="housed" title="Glass above the water, where the legs stand">Rim above the water <span><input type="number" data-at="housing.rim" min="0" max="50" step="0.5"> cm</span></label>
+      <label class="housed wide" title="Blows room air in through the lid, slower when the lamp is cool, and keeps the damp air out"><span><input type="checkbox" data-at="housing.fan"> A quiet fan in the lid</span></label>
+    </fieldset>
     <fieldset><legend>Heat</legend>
       <label title="The warmest it gets round the lamp, under a hood for example">Air round it <span><input type="number" data-at="cooling.ambient" min="0" max="60"> °C</span></label>
       <label title="What the boards may have under the LEDs at midday. The firmware starts to dim at 60 °C">At the LEDs at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
@@ -58,6 +66,12 @@
   </form>
 
   <div id="views">
+    <section class="view wide" id="wholeview">
+      <h2>On your tank <small id="wholewhat"></small></h2>
+      <canvas id="whole" role="img" aria-label="The finished lamp over your tank, in three dimensions, with plants and animals of the kind it is for"></canvas>
+      <p class="hint">Drag to turn, two fingers or the wheel to come nearer. <button type="button" id="apart" aria-pressed="false">Take it apart</button> <button type="button" id="picture">Save the picture</button> <label class="grow">Time of day <input type="range" id="hour" min="0" max="1439" step="1"></label> <output id="hourout"></output></p>
+      <p class="hint" id="wholenote">Drawn from your design's own measures; nobody has built one yet. The animals and plants are examples, not advice on what fits together.</p>
+    </section>
     <section class="view big">
       <h2>In the tank</h2>
       <canvas id="tank" tabindex="0" role="img" aria-label="The tank and its light in three dimensions"></canvas>
@@ -95,7 +109,7 @@
     <section class="view"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
     <section class="view"><h2>Take it with you</h2>
       <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button><button type="button" id="open" class="main">Open…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden></p>
-      <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
+      <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, the housing with its cutting list and drawings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
       <p class="row"><button type="button" data-get="json">Design (JSON)</button><button type="button" data-get="board" disabled>Board (KiCad)</button><button type="button" data-get="skills">AI skills</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button></p>
       <p id="took" role="status"></p>
       <pre id="commands" class="scroll"></pre>
