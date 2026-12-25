@@ -557,7 +557,7 @@ $('quote').onsubmit = async e => {
   say('Sending…');
   try {
     const a = await (await fetch(FORM, { method: 'POST', headers: { Accept: 'application/json' }, body: data })).json();
-    if (a.ok) { say('Thank you. Your request is with us, and we answer by email.'); f.message.value = ''; } else say(a.koodi === 'raja' ? 'Too many requests from here just now: try again in an hour.' : 'It was not accepted: check the address, wait a moment and press again.');
+    if (a.ok) { say('Thank you. Your request is in the queue, waiting for a workshop to build the lamps. We write to you when one is found.'); f.message.value = ''; } else say(a.koodi === 'raja' ? 'Too many requests from here just now: try again in an hour.' : 'It was not accepted: check the address, wait a moment and press again.');
   } catch { say('It did not go through. Your design is safe on this page: try again in a moment.'); }
   check.reset?.(); button.disabled = false;               // each check is good for one request
 };

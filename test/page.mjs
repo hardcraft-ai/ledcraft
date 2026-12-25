@@ -176,7 +176,7 @@ try {
   const ask = () => run('document.querySelector("#quote [type=submit]").click()'), said = () => run('document.getElementById("quotesaid").textContent');
   await ask(); assert.match(await said(), /email address/); assert.equal(posted, null, 'nothing goes without an address');
   await run('{ const f = document.getElementById("quote"); f.email.value = "a@example.com"; f.country.value = "Finland"; }'); await ask(); for (let i = 0; i < 50 && !/^Thank/.test(await said()); i++) await rest(100);
-  assert.match(await said(), /^Thank you/); assert.equal(posted.email, 'a@example.com'); assert.equal(posted.altcha, 'passed'); assert.match(posted.lamp, /black oak, birch plywood lid/); assert.match(posted.estimate, /^€/); assert.equal(new URL(posted.link).hash, await run('location.hash'), 'the design goes with it');
+  assert.match(await said(), /^Thank you.*in the queue/); assert.match(await run('document.getElementById("quotequeue").textContent'), /looking for a workshop/); assert.equal(posted.email, 'a@example.com'); assert.equal(posted.altcha, 'passed'); assert.match(posted.lamp, /black oak, birch plywood lid/); assert.match(posted.estimate, /^€/); assert.equal(new URL(posted.link).hash, await run('location.hash'), 'the design goes with it');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true }); await rest(300); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), 'nothing runs over the side in step 5');
   assert.deepEqual(wrong, []);
   console.log('ok');
