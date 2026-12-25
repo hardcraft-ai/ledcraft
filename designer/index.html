@@ -34,18 +34,20 @@
     <fieldset><legend>Lamp</legend>
       <label>Above the water <span><input type="number" data-at="lamp.height" min="2" max="200"> cm</span></label>
       <label>Lens <span><input type="number" data-at="lamp.beam" min="20" max="120" step="5"> °</span></label>
-      <label>Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
+      <label class="clustered">Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
       <label>From the edge <span><input type="number" data-at="lamp.margin" min="0" max="200"> cm</span></label>
       <label>Current <span><input type="number" data-at="drive.mA" min="50" max="3000" step="50"> mA</span></label>
       <label title="The lowest voltage it will get. Up to 24 V the board takes a round plug either way round, such as an old laptop's supply; above that, wires.">Supply <span><input type="number" data-at="drive.supply" min="5" max="60" list="volts"> V</span></label>
       <datalist id="volts"><option value="12"><option value="19" label="laptop"><option value="24"><option value="48"></datalist>
-      <label class="wide" title="Small boards of one copper layer are cheap to have made; one large board of two layers on aluminium is not">Boards <select data-at="board.build"><option value="tiles">Small LED boards, a controller board</option><option value="one">Everything on one large board</option></select></label>
+      <label class="wide" title="Boards over the tank need no soldering of wires and no heatsink. Small LED boards take fewer drivers in a large lamp, a heatsink, and wires to solder">Boards <select data-at="board.build"><option value="panels">Boards over the tank, joined by flat cables</option><option value="tiles">Small LED boards wired to a controller board</option><option value="one">Everything on one large aluminium board</option></select></label>
+      <label class="sheets" title="The largest board to have made. Makers take about 570 × 470 mm and more; to have the LEDs soldered by the maker, often 500 × 460 at most">Boards at most <span><input type="number" data-at="board.width" min="100" max="1500" step="10"> mm</span></label>
+      <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
     </fieldset>
     <fieldset><legend>Heat</legend>
       <label title="The warmest it gets round the lamp, under a hood for example">Air round it <span><input type="number" data-at="cooling.ambient" min="0" max="60"> °C</span></label>
-      <label title="What the LED boards may have at midday. The firmware starts to dim at 60 °C">LED boards at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
-      <label title="Empty: the page tells what is needed">Heatsink <span><input type="number" data-at="cooling.sink" min="0.01" max="50" step="0.05" placeholder="needed"> K/W</span></label>
+      <label title="What the boards may have under the LEDs at midday. The firmware starts to dim at 60 °C">At the LEDs at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
+      <label class="clustered" title="Empty: the page tells what is needed">Heatsink <span><input type="number" data-at="cooling.sink" min="0.01" max="50" step="0.05" placeholder="needed"> K/W</span></label>
     </fieldset>
     <fieldset><legend>LEDs</legend>
       <table id="mix"><thead><tr><th>LED<th>Light, %<th>Count<th>Midday</tr></thead><tbody></tbody></table>
@@ -64,7 +66,7 @@
     <section class="view big">
       <h2>From above <small id="planwhat"></small></h2>
       <canvas id="plan" role="img" aria-label="Light at the chosen depth, seen from above, with the LEDs"></canvas>
-      <p class="hint"><label>Depth <input type="range" id="depth" min="0" step="1"> <output id="depthout"></output></label> <label><input type="checkbox" id="leds" checked> LEDs</label> <span>Drag a cluster to move it; double-click adds one, or removes the one under it.</span></p>
+      <p class="hint"><label>Depth <input type="range" id="depth" min="0" step="1"> <output id="depthout"></output></label> <label><input type="checkbox" id="leds" checked> LEDs</label> <span class="clustered">Drag a cluster to move it; double-click adds one, or removes the one under it.</span></p>
       <div id="scale"></div>
     </section>
     <section class="view wide" id="dayview">
@@ -77,7 +79,7 @@
       <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
       <p class="hint" id="boardwhat"></p>
       <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
-      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, or press V for the layers. Small LED boards are the cheap way: one copper layer on aluminium, all alike, wired to a controller board of ordinary FR-4 with a driver for each string and the Pico. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
+      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>
     </section>
     <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>

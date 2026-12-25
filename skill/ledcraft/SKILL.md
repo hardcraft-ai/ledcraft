@@ -62,10 +62,13 @@ Lines with `WRONG` must go. Lines with `look` are for you to weigh, and to tell 
 | Colours do not mix | fewer, fuller clusters closer together, or higher |
 | Driver has no moonlight | `"driver": "deep"` or `"pwm"` |
 | LEDs added so that all LED boards are alike | `counts` that divide by the number of boards, or leave `counts` out |
+| Boards over the tank too warm | less `mA` and more LEDs, a smaller `lamp.margin` (larger boards), cooler or moving air |
+| Very many drivers | larger `board.width` and `board.height`, fewer colours, or `"board": { "build": "tiles" }` |
 | LED boards too warm, or no heatsink is enough | a better heatsink (a smaller `cooling.sink`), more clusters, less `mA` |
 | Too many LEDs for the purse | more `mA` (heat, shorter life), narrower `beam`, or a smaller `target.par` said aloud |
 
-`show` also tells the heatsink, as K/W and as the size of a plain aluminium sheet: say it to the user, it is part of what they must buy.
+By default the LEDs are spread evenly over boards that cover the tank and cool by themselves. Clusters at chosen places (`positions`) need
+`"board": { "build": "tiles" }`: then `show` also tells the heatsink, as K/W and as the size of a plain aluminium sheet: say it to the user, it is part of what they must buy.
 
 A **deep tank** (over 60 cm) wants a narrower lens, 60° or so. A **shallow** one a wide lens. Compare two or three variants in
 a small table rather than describing them.

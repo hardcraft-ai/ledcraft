@@ -10,22 +10,50 @@ import * as K from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
 
 const get = p => readFileSync(new URL('../' + p, import.meta.url)), route = await engine(get('designer/pcbcraft.wasm')), out = process.argv[2];
-const small = { preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'pwm' } }, one = { board: { build: 'one' } };
+const small = { preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'pwm' } }, one = { board: { build: 'one' } }, tiles = { board: { build: 'tiles' } };
 const lamps = {
-  plug: small,
+  sheet: small,                                              // one board, a round plug
+  'plug-sheets': { preset: 'planted-low', tank: { width: 80, depth_front_back: 40, water: 40 }, drive: { supply: 19 } },
+  sheets: { preset: 'reef-lps', tank: { shape: 'trapezoid', width: 70, back: 40, depth_front_back: 50, water: 50 } },       // two kinds
+  long: { preset: 'planted-low', tank: { width: 120, depth_front_back: 45, water: 50 } },                                   // three alike
+  groups: { preset: 'reef-lps', tank: { width: 200, depth_front_back: 100, water: 60 }, drive: { supply: 30 } },            // supply to more than one board
+  plug: { ...small, ...tiles },
   'plug-one': { ...small, ...one },
-  single: { preset: 'planted-low', tank: { width: 60, depth_front_back: 60, water: 45 }, lamp: { clusters: 1 }, drive: { driver: 'pwm', mA: 700 } },
+  single: { preset: 'planted-low', tank: { width: 60, depth_front_back: 60, water: 45 }, lamp: { clusters: 1 }, drive: { driver: 'pwm', mA: 700 }, ...tiles },
   'wired-one': { preset: 'planted-low', tank: { width: 60, depth_front_back: 60, water: 45 }, lamp: { clusters: 1 }, drive: { driver: 'pwm', mA: 700 }, ...one },
-  reef: { preset: 'reef-lps', tank: { shape: 'trapezoid', width: 60, back: 35, depth_front_back: 40, water: 45 } },
+  reef: { preset: 'reef-lps', tank: { shape: 'trapezoid', width: 60, back: 35, depth_front_back: 40, water: 45 }, ...tiles },
   'trapezoid-one': { preset: 'reef-lps', tank: { shape: 'trapezoid', width: 60, back: 35, depth_front_back: 40, water: 45 }, ...one },
-  rows: { preset: 'planted-low', tank: { width: 60, depth_front_back: 60, water: 45 }, counts: { daywhite: 23, red: 2, royal: 1 }, lamp: { clusters: 1 } },       // chains that turn round at a row's end
+  rows: { preset: 'planted-low', tank: { width: 60, depth_front_back: 60, water: 45 }, counts: { daywhite: 23, red: 2, royal: 1 }, lamp: { clusters: 1 }, ...tiles },       // chains that turn round at a row's end
 };
 const sound = (a, what) => { assert.ok(a.ok, a.error); for (const k of ['unconnected_links', 'clearance', 'edge', 'courtyard', 'keepout', 'hole_to_hole', 'dangling']) assert.equal(a.metrics[k], 0, `${what}: ${k}`); };
+// Boards over the tank: every LED at its place on one of them, the electronics on the other side, and what goes from board to board
+function joined(d, list, name) {
+  const p = d.panels, seen = new Set();
+  assert.deepEqual(list.flatMap(b => b.places).sort((a, b) => a - b), p.list.map((_, i) => i + 1), `${name}: every board made`);
+  for (const b of list) {
+    const leds = b.parts.filter(q => q.kind === 'led'), many = p.list.length > 1, ribbon = b.parts.filter(q => q.kind === 'idc');
+    assert.ok(b.parts.every(q => ['led', 'hole'].includes(q.kind) ? !q.back : q.back), 'LEDs below, the rest above');
+    for (const k of b.places) {                              // mirrored: the plan's right is the board's left
+      const mine = d.leds.map((l, i) => ({ ...l, i })).filter(l => l.cluster === k), x = b.line.map(q => q[0]), y = b.line.map(q => q[1]), o = p.list[k - 1].line, right = Math.max(...o.map(q => q[0])), back = Math.max(...o.map(q => q[1]));
+      assert.equal(mine.length, leds.length);
+      for (const l of mine) { assert.ok(leds.some(q => q.value === d.set[l.channel].name && Math.abs(q.x - Math.min(...x) - (right - l.x) * 10) < 0.05 && Math.abs(q.y - Math.min(...y) - (back - l.y) * 10) < 0.05), `${name}: an LED of board ${k}`); seen.add(l.i); }
+    }
+    for (const s of b.strings) { let net = `${s}+`, n = 0; for (;;) { const q = leds.find(l => l.nets[2] === net); if (!q) break; net = q.nets[1]; n++; } assert.equal(net, `${s}-`); assert.ok(n > 0); }
+    assert.equal(b.parts.filter(q => q.kind === 'ldd').length, b.strings.length);
+    assert.equal(ribbon.length, many ? 2 : 0); if (many) assert.deepEqual(ribbon[0].nets, ribbon[1].nets);
+    if (many) d.channels.forEach((_, i) => assert.equal(ribbon[0].nets[9 + i], `DIM${i + 1}`, 'the same wire on every board'));
+    d.channels.forEach((_, i) => assert.ok(b.parts.some(q => q.kind === 'r' && q.nets[1] === `DIM${i + 1}` && q.nets[2] === 'GND' && !q.only), 'dark without a signal'));
+    assert.equal(b.parts.some(q => q.kind === 'pico'), b.places.includes(p.master + 1));
+    for (const g of p.groups) if (b.places.includes(g.feed + 1) && !b.plug) assert.ok(b.parts.some(q => q.kind === 'screw' && q.nets[1] === 'IN1'), 'terminals where the supply comes');
+    if (b.pieces > 1) assert.equal(b.parts.find(q => q.kind === 'pico')?.only, b.panel.master ? 'master' : undefined);
+  }
+  assert.equal(seen.size, d.leds.length);
+}
 const only = process.argv[3]?.split(',');
 for (const [name, input] of Object.entries(lamps)) {
   if (only && !only.includes(name)) continue;
-  const d = { ...E.design(input), name }, list = B.boards(d), texts = [], tiles = !!d.tile;
-  assert.deepEqual(list.map(b => b.id), tiles ? ['control', 'leds'] : ['']);
+  const d = { ...E.design(input), name }, list = B.boards(d), texts = [], tiles = !!d.tile, sheets = d.panels;
+  if (!sheets) assert.deepEqual(list.map(b => b.id), tiles ? ['control', 'leds'] : ['']);
   for (const b of list) {
     const n = K.boardName(d, b), text = B.pcb(d, b, n, input), a = route(routing(text, B.project(b, n)));
     sound(a, `${name} ${b.id}`);
@@ -36,8 +64,9 @@ for (const [name, input] of Object.entries(lamps)) {
     for (const k of kinds) if (M.modelOf({ kind: k, mark: 'x' })) assert.ok(M.highest(k) <= B.PRINTS[k].high + 0.1, `${k}: no higher than its footprint says`);
     texts.push(a.board);
   }
-  const main = list[0], at = (kind, l = main) => l.parts.filter(p => p.kind === kind);
-  assert.equal(at('ldd').length, d.strings.length);
+  if (sheets) joined(d, list, name);
+  const main = list.find(b => !b.panel || b.panel.master), at = (kind, l = main) => l.parts.filter(p => p.kind === kind);
+  if (!sheets) assert.equal(at('ldd').length, d.strings.length);
   assert.equal(at('fuse').length, 1);
   const spike = at('smc').find(p => p.value.startsWith('SMCJ')); assert.deepEqual(spike.nets, { 1: 'VIN', 2: 'GND' }, 'the suppressor lets nothing through the right way round');
   assert.ok(parseFloat(spike.value.slice(4)) >= (main.plug ? 24 : d.drive.supply));
@@ -61,13 +90,13 @@ for (const [name, input] of Object.entries(lamps)) {
     assert.equal(at('pin2').length, E.sensors(d)); assert.equal(at('ic').length, E.sensors(d) > 1 ? 1 : 0);
     if (E.sensors(d) > 1) { const legs = [13, 14, 15, 12, 1, 5, 2, 4]; at('pin2').forEach((p, i) => assert.equal(at('ic')[0].nets[legs[i]], p.nets[1], 'thermometer i on the switch\'s input i')); }
     assert.ok(E.commands(d).includes(`++temps ${E.sensors(d)}`));
-  } else {
+  } else if (!sheets) {
     const led = i => main.parts.find(p => p.ref === `D${i + 1}`), dx = led(0).x + d.leds[0].x * 10, dy = led(0).y + d.leds[0].y * 10;
     d.leds.forEach((l, i) => assert.ok(Math.abs(led(i).x + l.x * 10 - dx) < 0.02 && Math.abs(led(i).y + l.y * 10 - dy) < 0.02, `${name}: D${i + 1} at its place, mirrored`));
   }
   const files = K.boardFiles(d, list, input, texts);
   if (out) for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(`${out}/${name}/${n}`), { recursive: true }); writeFileSync(`${out}/${name}/${n}`, t); }
-  if (name === 'plug' || name === 'plug-one') {
+  if (['plug', 'plug-one', 'sheet', 'sheets', 'long'].includes(name)) {
     const all = await K.zip(await K.folder({ name, ...input }, get, files)), back = await K.open('x.zip', all);
     assert.deepEqual(back.design, { name, ...input }); assert.deepEqual(back.board, files);
     assert.deepEqual((await K.open('b.zip', await K.zip(Object.fromEntries(Object.entries(files).map(([k, v]) => ['b/' + k, v]))))).board, files, 'the boards alone');
@@ -78,4 +107,4 @@ for (const [name, input] of Object.entries(lamps)) {
 await assert.rejects(K.open('x.json', new TextEncoder().encode('{"tnk":1}')), /not a part/);
 await assert.rejects(K.open('x.kicad_pcb', new TextEncoder().encode('(kicad_pcb (version 1))')), /not made by LedCraft/);
 assert.throws(() => E.design({ tank: { shape: 'star' } }), /no shape/);
-assert.ok(B.boards(E.design({ ...lamps.plug, drive: { supply: 5, driver: 'pwm' } }))[0].notes.some(n => /9 V/.test(n.text)), 'five volts are too few');
+assert.ok(B.boards(E.design({ ...lamps.sheet, drive: { supply: 5, driver: 'pwm' } }))[0].notes.some(n => /9 V/.test(n.text)), 'five volts are too few');

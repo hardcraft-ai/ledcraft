@@ -42,6 +42,9 @@ try {
   assert.match(await run('document.getElementById("error").textContent'), /tank.water/);
   await set('[data-at="tank.water"]', '50');
   assert.equal(await run('document.getElementById("error").textContent'), '');
+  assert.match(await run('document.getElementById("boardsum").textContent'), /^\d+ boards? over the tank/);
+  await set('[data-at="board.width"]', '300'); assert.equal((await design()).board.width, 300); assert.match(await run('document.getElementById("boardsum").textContent'), /^[4-9] boards/, 'smaller boards, more of them');
+  await set('[data-at="board.build"]', 'tiles'); assert.equal((await design()).board.build, 'tiles');
   await set('[data-at="lamp.clusters"]', '8');
   assert.match(await fact(0), / in 8$/);
 
@@ -68,7 +71,7 @@ try {
   // a small lamp's board, made and routed in the page; everything saved, and opened again
   await run(`{ window.saved = {}; const make = URL.createObjectURL; URL.createObjectURL = b => { window.last = b; return make(b); }; HTMLAnchorElement.prototype.click = function () { saved[this.download] = last; }; }`);
   const until = async (what, code, s = 60) => { for (let i = 0; i < s * 5; i++) { if (await run(code)) return; await rest(200); } assert.fail(`${what}: ${await run('document.getElementById("boardnow").textContent + " / " + document.getElementById("took").textContent + " / " + document.getElementById("error").textContent')} ${wrong}`); };
-  const small = { name: 'Nano räf', preset: 'planted-low', tank: { width: 40, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'analog' } };
+  const small = { name: 'Nano räf', preset: 'planted-low', tank: { shape: 'trapezoid', width: 80, back: 60, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'analog' } };
   const give = (name, code) => run(`{ const t = new DataTransfer(); t.items.add(new File([${code}], ${JSON.stringify(name)})); const f = document.getElementById('file'); f.files = t.files; f.dispatchEvent(new Event('change')); }`);
   await give('x.json', JSON.stringify(JSON.stringify(small)));
   await until('the design opens', 'document.getElementById("took").textContent.startsWith("Opened x.json")');
@@ -77,18 +80,18 @@ try {
   assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries');
   const seen = 'document.getElementById("pcb").contentWindow.pcbcraft';
   const shows = (what, kind, n) => until(what, `(() => { const p = ${seen}?.view?.parts; return p && p.filter(q => /${kind}/.test(q.part.footprint)).length >= ${n} && p.some(q => q.model); })()`);
-  await shows('the controller in PCBCraft\'s view, with 3D models', 'LDD', 2);
+  await shows('the first board in PCBCraft\'s view, with 3D models', 'LDD', 2);
   assert.equal(await run('document.querySelectorAll("#which input").length'), 2, 'two boards to choose from');
-  assert.match(await run('document.getElementById("boardsum").textContent'), /^\d+ LED boards? of \d+ × \d+ mm .*one controller board/, 'what the lamp is made of');
-  assert.match(await run('document.getElementById("boardwhat").textContent'), /^Controller: \d+ × \d+ mm/, 'which board is shown');
+  assert.match(await run('document.getElementById("boardsum").textContent'), /^2 boards over the tank.*flat cables: \d+ × \d+ mm/, 'what the lamp is made of');
+  assert.match(await run('document.getElementById("boardwhat").textContent'), /^Board A: \d+ × \d+ mm/, 'which board is shown');
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-control.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
-  await run('document.querySelectorAll("#which input")[1].click()'); await shows('the LED board', 'LED', 3);
+  await run('document.querySelectorAll("#which input")[1].click()'); await shows('the other board', 'LED', 3);
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-leds.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
   await run('document.querySelector("[data-get=all]").click()'); await until('the ZIP', 'Object.keys(saved).includes("Nano-ra-f.zip")');
   await run('document.querySelector("[data-get=board]").click()'); await until('the board', 'Object.keys(saved).includes("Nano-ra-f-board.zip")');
   await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');
   const kept = await design();
-  await set('[data-at="tank.width"]', '60');
+  await set('[data-at="tank.width"]', '70');
   assert.match(await run('document.getElementById("boardnow").textContent'), /has changed/);
   await give('all.zip', 'saved["Nano-ra-f.zip"]');
   await until('the ZIP opens', 'document.getElementById("took").textContent.startsWith("Opened all.zip: the design and its board")');
@@ -98,7 +101,7 @@ try {
   await until('routed again', 'document.getElementById("boardnow").textContent.startsWith("✓")');
   await give('board.zip', 'saved["Nano-ra-f-board.zip"]');
   await until('the board alone opens', 'document.getElementById("took").textContent.startsWith("Opened board.zip: the design and its board")');
-  assert.equal((await design()).tank.width, 40);
+  assert.equal((await design()).tank.width, 80);
   await give('bad.zip', '"PK nonsense"'); await until('a broken file is said', '/broken/.test(document.getElementById("took").textContent)');
 
   await run('document.getElementById("play").click()'); await rest(700);

@@ -31,12 +31,12 @@ function summary(d) {
     strings: d.strings.map(s => ({ ...s, volts: r(s.volts, 1) })),
     par: { target: { depth: d.target.depth, mean: r(d.target_field.mean), min: r(d.target_field.min), max: r(d.target_field.max) }, bottom: { depth: d.tank.water, mean: r(d.floor.mean), min: r(d.floor.min), max: r(d.floor.max) }, near_surface_max: r(d.top.max) },
     dli: r(d.dli, 1), watts: { midday: r(d.watts.day), all_full: r(d.watts.full), heat: r(d.watts.heat), supply_at_least: d.watts.supply },
-    cooling: { ...d.cooling, sink_at_most_K_per_W: r(d.watts.sink.need, 2), board_midday_C: r(d.watts.sink.board), board_all_full_C: r(d.watts.sink.full), hottest_chip_C: r(d.watts.sink.chip), sheet_dark_cm2: r(d.watts.sink.dark), sheet_bare_cm2: r(d.watts.sink.bare) }, notes: d.notes,
+    cooling: { ...d.cooling, sink_at_most_K_per_W: d.panels ? null : r(d.watts.sink.need, 2), board_midday_C: r(d.watts.sink.board), board_all_full_C: r(d.watts.sink.full), hottest_chip_C: r(d.watts.sink.chip), ...(d.panels ? {} : { sheet_dark_cm2: r(d.watts.sink.dark), sheet_bare_cm2: r(d.watts.sink.bare) }) }, notes: d.notes,
   };
 }
 function text(d) {
   const s = summary(d), out = [`${s.name}: ${PRESETS[d.preset].name}`,
-    `${s.leds} LEDs in ${s.lamp.clusters} clusters, ${s.strings.length} drivers at ${d.drive.mA} mA from ${d.drive.supply} V; ${s.watts.midday} W at midday, ${s.watts.all_full} W all full, ${s.watts.heat} W of it heat`,
+    `${s.leds} LEDs ${d.panels ? `on ${d.panels.list.length} board${d.panels.list.length > 1 ? 's' : ''} (${d.panels.types.map(t => `${t.boards.length} of ${r(t.w * 10)} × ${r(t.h * 10)} mm`).join(', ')})` : `in ${s.lamp.clusters} clusters`}, ${s.strings.length} drivers at ${d.drive.mA} mA from ${d.drive.supply} V; ${s.watts.midday} W at midday, ${s.watts.all_full} W all full, ${s.watts.heat} W of it heat`,
     `PAR at ${d.target.depth} cm: mean ${s.par.target.mean} (wanted ${d.target.par}), ${s.par.target.min} to ${s.par.target.max}; bottom ${s.par.bottom.mean}; near the surface up to ${s.par.near_surface_max}; ${s.dli} mol/m² a day`,
     ...E.warmth(d), ''];
   for (const c of s.channels) out.push(`  channel ${c.channel}  ${c.name.padEnd(20)} ${String(c.count).padStart(3)} LEDs, ${c.midday_percent} % at midday`);
