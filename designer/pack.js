@@ -216,8 +216,9 @@ export const CARRY = ['skill/ledcraft/SKILL.md', 'skill/ledcraft-build/SKILL.md'
 // `get` gives a file of this repository as bytes. Skills go where Claude Code finds them; what is not carried is linked.
 export async function folder(input, get, board) {
   const d = E.design(input), n = slug(d.name), out = {};
-  for (const path of CARRY) {
-    let what = await get(path);
+  const got = await Promise.all(CARRY.map(async p => get(p)));       // all at once: one by one each would wait for a slow device's next picture
+  for (const [i, path] of CARRY.entries()) {
+    let what = got[i];
     if (path.startsWith('skill/')) what = new TextDecoder().decode(what).replace(/\]\(\.\.\/\.\.\/(?!\.\.)([^)#]+)/g, (m, to) => CARRY.includes(to) ? `](../../../${to}` : `](${SITE}${to}`);
     out[path.startsWith('skill/') ? '.claude/skills/' + path.slice(6) : path] = what;
   }
