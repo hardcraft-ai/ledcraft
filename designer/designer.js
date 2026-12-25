@@ -429,7 +429,7 @@ $('make').onclick = async () => {
     let said = [];
     if (d.drive.driver !== 'pwm') { put('drive.driver', 'pwm'); update(); said = [{ level: 'look', text: 'The driver was changed to the PWM kind: the board carries those modules.' }]; }
     $('boardnow').textContent = ''; wait(true); await new Promise(r => setTimeout(r, 60));
-    const design = d, from = structuredClone({ ...input, name: d.name }), of = isFor(), list = B.boards(design), done = [];
+    const design = d, from = structuredClone({ ...input, name: d.name }), of = pause.of = isFor(), list = B.boards(design), done = [];
     words2([...said, ...list.flatMap(b => b.notes)]); made = null;
     for (const [i, b] of list.entries()) { pause.from = i / list.length; pause.share = 1 / list.length; const n = K.boardName(design, b); done.push(await route(b.title, B.pcb(design, b, n, from), B.project(b, n))); }
     next = { of, took: lasted(performance.now() - pause.start), files: K.boardFiles(design, list, from, done.map(a => a.board)), list: list.map((b, i) => ({ title: b.pieces > 1 ? `${b.title}, ${b.pieces} alike` : b.title, path: (b.id ? b.id + '/' : '') + K.boardName(design, b) + '.kicad_pcb', scene: done[i].scene, metrics: done[i].metrics,
@@ -437,9 +437,16 @@ $('make').onclick = async () => {
   } catch (e) { wait(false); made = before && e.message !== 'Stopped.' ? before : null; if (worker) worker.busy = false; stale(); $('boardnow').textContent = e.message; return; }
   wait(false); worker.busy = false; made = next; at = 0; stale(); showBoard(made.list.length === 1);
 };
+// "Make the boards" said on another step: they are begun at once, unless they are there, or on their way, for this very design
+async function begin() {
+  go(3); clearTimeout(waiting); update();
+  if (made?.of === isFor() || $('error').textContent) return;
+  if (!$('wait').hidden) { if (pause.of === isFor() || !worker?.busy) return; $('make').click(); await new Promise(r => setTimeout(r)); }
+  $('make').click();
+}
 $('again').onclick = async () => {                      // the parts of the board shown stay where they are, moved by hand perhaps
   const was = made, b = was.list[at], pro = was.files[b.path.replace(/pcb$/, 'pro')];
-  wait(true); $('boardnow').textContent = '';
+  wait(true); pause.of = was.of; $('boardnow').textContent = '';
   try { const a = await route(b.title, was.files[b.path], pro); made = { ...was, took: lasted(performance.now() - pause.start), files: { ...was.files, [b.path]: a.board }, list: was.list.map(q => q === b ? { ...b, scene: a.scene, metrics: a.metrics } : q) }; worker.busy = false; stale(); showBoard(true); } catch (e) { made = was; if (worker) worker.busy = false; stale(); showBoard(); $('boardnow').textContent = e.message; } finally { wait(false); }
 };
 async function openBoards(files) {
@@ -476,8 +483,8 @@ function go(n, quiet) {
   if (d) { draw(); money(); }
 }
 document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
-$('back').onclick = () => go(stage - 1); $('toboards').onclick = () => go(3);
-$('next').onclick = () => stage < 4 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
+$('back').onclick = () => go(stage - 1); $('toboards').onclick = begin;
+$('next').onclick = () => stage === 2 ? begin() : stage < 4 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
 
 // ---- the price (cost.js)
 

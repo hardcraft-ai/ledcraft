@@ -68,7 +68,13 @@ try {
   const shown = sel => run(`!!document.querySelector(${JSON.stringify(sel)}).getClientRects().length`), step = n => run(`document.querySelector('[data-go="${n}"]').click()`);
   assert.deepEqual([await shown('#wholeview'), await shown('#dayview'), await shown('#boardview'), await shown('#costview')], [true, false, false, false]);
   await set('[data-at="camera"]', 'side'); assert.equal((await design()).camera, 'side'); for (let i = 0; i < 50 && !(await run(`!!${world}.all.getObjectByName('camera')`)); i++) await rest(200); assert.ok(await run(`!!${world}.all.getObjectByName('camera')`), 'the camera is in the picture');
-  await run('document.getElementById("next").click()'); assert.ok(await shown('#dayview')); await run('document.getElementById("next").click()'); assert.ok(await shown('#boardview') && await shown('#plan') && !(await shown('#dayview'))); await run('document.getElementById("next").click()');
+  await run('document.getElementById("next").click()'); assert.ok(await shown('#dayview')); await run('document.getElementById("next").click()'); assert.ok(await shown('#boardview') && await shown('#plan') && !(await shown('#dayview')));
+  const until = async (what, code, s = 60) => { for (let i = 0; i < s * 5; i++) { if (await run(code)) return; await rest(200); } assert.fail(`${what}: ${await run('document.getElementById("boardnow").textContent + " / " + document.getElementById("took").textContent + " / " + document.getElementById("error").textContent')} ${wrong}`); };
+  const busy = 'document.getElementById("make").textContent === "Stop"', next = () => run('document.getElementById("next").click()');
+  assert.equal(await run('document.getElementById("wait").hidden'), false, 'the boards are begun at once'); await until('the routing begins', busy);
+  await run('document.getElementById("back").click()'); await next(); await rest(300); assert.ok(await run(busy), 'there and back does not stop them');
+  await run('document.getElementById("make").click()'); await until('stopped', `document.getElementById("boardnow").textContent === "Stopped." && !(${busy})`);
+  await next();
   assert.deepEqual([await shown('#wholeview'), await shown('#dayview'), await shown('#boardview'), await shown('#costview')], [false, false, false, true]);
   assert.match(await run('document.getElementById("costtotal").textContent'), /over the tank only/, 'no price for tiles');
   await set('[data-at="board.build"]', 'panels'); await set('[data-at="board.width"]', '570'); const price = await run('document.getElementById("costtotal").textContent'); assert.match(price, /^€\d+ to \d+$/);
@@ -101,7 +107,6 @@ try {
 
   // a small lamp's board, made and routed in the page; everything saved, and opened again
   await run(`{ window.saved = {}; const make = URL.createObjectURL; URL.createObjectURL = b => { window.last = b; return make(b); }; HTMLAnchorElement.prototype.click = function () { saved[this.download] = last; }; }`);
-  const until = async (what, code, s = 60) => { for (let i = 0; i < s * 5; i++) { if (await run(code)) return; await rest(200); } assert.fail(`${what}: ${await run('document.getElementById("boardnow").textContent + " / " + document.getElementById("took").textContent + " / " + document.getElementById("error").textContent')} ${wrong}`); };
   const small = { name: 'Nano räf', preset: 'planted-low', tank: { shape: 'trapezoid', width: 80, back: 60, depth_front_back: 30, water: 30 }, drive: { supply: 19, driver: 'analog' } };
   const give = (name, code) => run(`{ const t = new DataTransfer(); t.items.add(new File([${code}], ${JSON.stringify(name)})); const f = document.getElementById('file'); f.files = t.files; f.dispatchEvent(new Event('change')); }`);
   await give('x.json', JSON.stringify(JSON.stringify(small)));
@@ -110,7 +115,7 @@ try {
   // the view's frame has no size when it opens, as on a tablet: the board must be seen all the same
   await run('document.getElementById("pcb").style.cssText = "width:0;height:0"');
   await run('document.getElementById("make").click()');
-  await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await rest(300);
+  await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await until('the routing goes on', busy); await rest(300);
   assert.match(await run('document.getElementById("wait").innerText'), /(laying|taking|shortening).*\d+ s/s, 'how far it is, while one waits');
   await run('document.getElementById("pcb").style.cssText = ""'); await rest(500);
   assert.ok(await run('document.getElementById("pcb").contentWindow.pcbcraft.view.camera.position.toArray().every(Number.isFinite)'), 'the camera is at a place, not lost');
@@ -132,8 +137,10 @@ try {
   await run('document.querySelector("[data-get=board]").click()'); await until('the board', 'Object.keys(saved).includes("Nano-ra-f-board.zip")');
   await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');
   const kept = await design();
+  await step(2); await next(); await rest(300); assert.ok(await run('document.getElementById("wait").hidden && document.getElementById("boardnow").textContent.startsWith("✓")'), 'boards made for this design are kept');
   await set('[data-at="tank.width"]', '70');
   assert.match(await run('document.getElementById("boardnow").textContent'), /has changed/);
+  await step(2); await next(); await until('a changed design is made anew', busy); await run('document.getElementById("make").click()'); await until('stopped again', `!(${busy})`);
   await give('all.zip', 'saved["Nano-ra-f.zip"]');
   await until('the ZIP opens', 'document.getElementById("took").textContent.startsWith("Opened all.zip: the design and its board")');
   assert.deepEqual(await design(), { ...kept, name: 'Nano räf' }, 'the same design');
