@@ -10,6 +10,7 @@
 #define LAMP_POINTS   12
 #define LAMP_FULL     10000
 #define LAMP_SENSORS  8
+#define LAMP_FANS     2
 
 typedef struct {
     uint16_t minute;                    // of the day, 0 to 1439
@@ -35,6 +36,8 @@ typedef struct {
     int16_t warm, hot;                  // tenths of a degree at the LED board: starts to dim, reaches `hot_level`
     uint16_t hot_level;                 // also what is allowed when the sensor is broken
     uint8_t sensors;                    // thermometers, 1 to 8: one on each LED board, by the analog switch
+    uint8_t fans;                       // 0 to 2, all at one speed
+    int16_t fan_from, fan_full;         // tenths of a degree at the LED board: they start, and run at full speed
     uint16_t no_clock;                  // share of the curve's highest levels while the time is not known
 } lamp_config_t;
 
@@ -51,7 +54,11 @@ uint16_t lamp_moon(uint32_t now);                           // lit share of the 
 uint16_t lamp_heat(const lamp_config_t *c, int tenths);     // the most any channel may have
 // The hottest of them; LAMP_NO_SENSOR if any is missing: the board it was on may be the hot one
 int lamp_hottest(const int *tenths, int n);
-// All of it together. now 0: the time is not known.
+// The fans' speed, 0 to 10000. `was`: the speed until now, so that they do not start and stop all the time.
+uint16_t lamp_fan(const lamp_config_t *c, int tenths, uint16_t was);
+// The temperature to dim by: a lamp whose fan stands still when it should not is taken to be 10 degrees warmer
+int lamp_felt(int tenths, bool fan_stuck);
+// All of it together. now 0: the time is not known. tenths: what lamp_felt says
 void lamp_levels(const lamp_config_t *c, uint32_t now, int tenths, uint16_t level[LAMP_CHANNELS]);
 uint16_t lamp_duty(const lamp_output_t *o, uint16_t level);
 // Temperature from a 10 kΩ NTC to ground with a pull-up of 10 kΩ, from its share of the supply (0 to 65535)

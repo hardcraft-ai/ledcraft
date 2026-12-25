@@ -2,7 +2,8 @@
 // LedCraft on a Raspberry Pi Pico: an aquarium lamp of up to eight channels behind the Hardcraft line protocol (USB
 // serial, and on a board with a radio a TCP socket and Bluetooth LE; craftcore brings those). GP2 to GP9 dim the LED
 // drivers of channels 1 to 8, GP26 reads the temperature of the LED board (10 kΩ NTC to ground, 10 kΩ to 3.3 V). With
-// several LED boards GP10 to GP12 choose whose thermometer an analog switch (74HC4051) joins to GP26.
+// several LED boards GP10 to GP12 choose whose thermometer an analog switch (74HC4051) joins to GP26. GP28 slows the fans
+// (a transistor turns the signal over: a dead controller leaves them at full speed), GP27 and GP1 count their turns.
 //
 //   ++lamp                        everything now, one line of JSON
 //   ++ch N [HZ OFF LO HI]         channel N's dimming signal: frequency, then duty in % when off, at the least and at
@@ -13,6 +14,7 @@
 //   ++moon [N LEVEL]              moonlight on channel N, LEVEL % at full moon; 0 none
 //   ++heat [WARM HOT LEVEL]       °C where dimming starts, °C where it ends, % left then and with a broken sensor
 //   ++temps [N]                   how many thermometers there are, 1 to 8; the hottest counts
+//   ++fan [N FROM FULL]           how many fans, 0 to 2; °C at the LEDs where they start and where they run full
 //   ++noclock [LEVEL]             % of the curve's highest levels while the time is not known (default 0, dark)
 //   ++time [UNIX]                 the clock, UTC; ++utc [MINUTES] the lamp's day against it
 //   ++set L1 L2 ... [for SECONDS] these levels for a while (an hour, a day at most), then the curve; ++auto at once
@@ -28,6 +30,7 @@
 #include "craft.h"
 #include "hal.h"
 #include "hardware/flash.h"
+#include "hardware/gpio.h"
 #include "lamp.h"
 #include "layout.h"
 #include "pico/flash.h"
@@ -41,6 +44,9 @@
 #define NTC_PIN   26
 #define NTC_BETA  3950
 #define SELECT    10            // GP10 to GP12
+#define FAN_PIN   28
+#define FAN_HZ    25000         // what 4-pin fans are made for
+#define FAN_WAIT  100           // ticks a fan gets to start turning
 #define TICK_MS   50
 #define SLEW      250           // hundredths of a per cent a tick: dark to full in two seconds
 
@@ -50,6 +56,11 @@ static uint32_t manual_left;    // ticks
 static int tenths = LAMP_NO_SENSOR, each[LAMP_SENSORS];     // the hottest; every one
 static int turn;                // which one the switch is at
 static bool dirty;
+static const uint8_t tach[LAMP_FANS] = { 27, 1 };
+static volatile uint32_t pulses[LAMP_FANS];     // two a turn
+static uint16_t blowing;        // the fans' speed asked for
+static uint32_t rpm[LAMP_FANS], asked;          // turns a minute; ticks since they were asked to run
+static bool stuck;              // asked to run, and one of them does not
 
 // ---- the clock: from SNTP or ++time, kept by the crystal, gone with the power
 
@@ -73,7 +84,7 @@ static void clock_poll(void) {
 
 // ---- settings: one sector that a firmware update leaves alone (craftcore's layout.h)
 
-#define MAGIC 0x3244454cu       // "LED2": another number when lamp_config_t changes
+#define MAGIC 0x3344454cu       // "LED3": another number when lamp_config_t changes
 typedef struct { uint32_t magic, size, sum; lamp_config_t config; } stored_t;
 _Static_assert(sizeof(stored_t) <= FLASH_SECTOR_SIZE, "settings outgrow their sector");
 
@@ -127,15 +138,51 @@ static void measure(void) {             // one a tick: the filter at GP26 has th
     look_at((turn + 1) % config.sensors);
 }
 
+static void turned(uint pin, uint32_t events) {
+    (void)events;
+    for (int i = 0; i < LAMP_FANS; i++) if (pin == tach[i]) pulses[i]++;
+}
+static void fans_start(void) {
+    static bool taken[LAMP_FANS], driven;
+    for (int i = 0; i < config.fans; i++) if (!taken[i]) {
+        craft_pin_take(tach[i]);
+        gpio_init(tach[i]);
+        gpio_pull_up(tach[i]);
+        gpio_set_irq_enabled_with_callback(tach[i], GPIO_IRQ_EDGE_FALL, true, turned);
+        taken[i] = true;
+    }
+    if (config.fans && !driven) { craft_pin_take(FAN_PIN); driven = true; }
+    asked = 0; stuck = false;
+    if (!config.fans) blowing = 0;
+}
+static void fans(void) {                // every tick; the turns are counted over a second
+    static uint32_t ticks, seen[LAMP_FANS];
+    if (!config.fans) return;
+    blowing = lamp_fan(&config, tenths, blowing);
+    craft_pwm(FAN_PIN, FAN_HZ, (uint16_t)(65535u - blowing * 65535u / LAMP_FULL));
+    asked = blowing ? asked + 1 : 0;
+    if (++ticks % (1000 / TICK_MS)) return;
+    bool still = false;
+    for (int i = 0; i < config.fans; i++) {
+        uint32_t n = pulses[i];
+        rpm[i] = (n - seen[i]) * 30;
+        seen[i] = n;
+        still |= !rpm[i];
+    }
+    stuck = asked > FAN_WAIT && still;
+}
+
 static void tick(void) {
     uint16_t want[LAMP_CHANNELS];
     measure();
+    fans();
+    int felt = lamp_felt(tenths, stuck);
     if (manual_left) {
-        uint32_t heat = lamp_heat(&config, tenths);
+        uint32_t heat = lamp_heat(&config, felt);
         manual_left--;
         for (int ch = 0; ch < LAMP_CHANNELS; ch++) want[ch] = (uint16_t)(manual[ch] * heat / LAMP_FULL);
     } else {
-        lamp_levels(&config, now(), tenths, want);
+        lamp_levels(&config, now(), felt, want);
     }
     for (int ch = 0; ch < LAMP_CHANNELS; ch++) {
         int step = want[ch] - shown[ch];
@@ -276,7 +323,7 @@ static void set(const char *a) {
 }
 
 static void status(void) {
-    char b[380];
+    char b[480];
     int n = snprintf(b, sizeof b, "{\"time\":%lu,\"mode\":\"%s\",\"left_s\":%lu,\"levels\":[", (unsigned long)now(),
                      manual_left ? "set" : now() ? "curve" : "no clock", (unsigned long)(manual_left * TICK_MS / 1000));
     for (int ch = 0; ch < LAMP_CHANNELS; ch++) n += snprintf(b + n, sizeof b - (size_t)n, "%s%.2f", ch ? "," : "", config.out[ch].hz ? shown[ch] / 100.0 : 0.0);
@@ -287,7 +334,10 @@ static void status(void) {
         n += each[i] == LAMP_NO_SENSOR ? snprintf(b + n, sizeof b - (size_t)n, "null") : snprintf(b + n, sizeof b - (size_t)n, "%.1f", each[i] / 10.0);
         if (i == config.sensors - 1) n += snprintf(b + n, sizeof b - (size_t)n, "]");
     }
-    snprintf(b + n, sizeof b - (size_t)n, ",\"heat_limit\":%.2f,\"ramp\":%.2f,\"moon\":%.2f,\"saved\":%s}\n", lamp_heat(&config, tenths) / 100.0,
+    if (config.fans) n += snprintf(b + n, sizeof b - (size_t)n, ",\"fan\":{\"speed\":%.0f,\"rpm\":[%lu", blowing / 100.0, (unsigned long)rpm[0]);
+    if (config.fans > 1) n += snprintf(b + n, sizeof b - (size_t)n, ",%lu", (unsigned long)rpm[1]);
+    if (config.fans) n += snprintf(b + n, sizeof b - (size_t)n, "],\"stuck\":%s}", stuck ? "true" : "false");
+    snprintf(b + n, sizeof b - (size_t)n, ",\"heat_limit\":%.2f,\"ramp\":%.2f,\"moon\":%.2f,\"saved\":%s}\n", lamp_heat(&config, lamp_felt(tenths, stuck)) / 100.0,
              (now() ? lamp_ramp(&config, now()) : config.ramp_start ? config.ramp_from : LAMP_FULL) / 100.0, now() ? lamp_moon(now()) / 100.0 : 0.0, dirty ? "false" : "true");
     craft_reply(b);
 }
@@ -302,7 +352,7 @@ static bool command(const char *line) {
     if (craft_is_cmd(line, "set", &a)) { set(a); return true; }
 
     bool ours = false;
-    static const char *const names[] = { "at", "ramp", "moon", "heat", "temps", "noclock", "time", "utc", "save", "defaults" };
+    static const char *const names[] = { "at", "ramp", "moon", "heat", "temps", "fan", "noclock", "time", "utc", "save", "defaults" };
     for (size_t i = 0; i < sizeof names / sizeof *names; i++) ours |= craft_is_cmd(line, names[i], &a);
     if (!ours) return false;
     bool changes = a || craft_is_cmd(line, "save", &rest) || craft_is_cmd(line, "defaults", &rest);
@@ -336,6 +386,15 @@ static bool command(const char *line) {
         c.sensors = (uint8_t)v[0];
         take(&c);
         sensors_start();
+    } else if (craft_is_cmd(line, "fan", &a)) {
+        if (!a) { replyf("%u, from %.1f C, full at %.1f C\n", c.fans, c.fan_from / 10.0, c.fan_full / 10.0); return true; }
+        int n = numbers(a, v, 3, 100, &rest);
+        if ((n != 1 && n != 3) || *rest || v[0] > LAMP_FANS) { craft_reply("error: ++fan N [FROM FULL], N 0 to 2\n"); return true; }
+        c.fans = (uint8_t)v[0];
+        if (n == 3) c.fan_from = (int16_t)(v[1] * 10), c.fan_full = (int16_t)(v[2] * 10);
+        take(&c);
+        if (!config.fans && blowing) craft_pwm(FAN_PIN, FAN_HZ, 65535u);
+        fans_start();
     } else if (craft_is_cmd(line, "noclock", &a)) {
         if (!a) { replyf("%.2f %%\n", c.no_clock / 100.0); return true; }
         if (numbers(a, v, 1, 100, &rest) != 1 || *rest) { craft_reply("error: ++noclock LEVEL\n"); return true; }
@@ -360,6 +419,7 @@ static bool command(const char *line) {
         manual_left = 0;
         take(&c);
         sensors_start();
+        fans_start();
     }
     return true;
 }
@@ -374,7 +434,7 @@ int main(void) {
         .name = "ledcraft", .title = "LedCraft", .what = "LedCraft aquarium lamp",
         .command = command, .line = line,
         .help = "++lamp  ++ch n [hz off lo hi]  ++at [hh:mm l1 l2 ...|-]  ++ramp [days from]  ++moon [n level]\n"
-                "++heat [warm hot level]  ++temps [n]  ++noclock [level]  ++time [unix]  ++utc [minutes]\n"
+                "++heat [warm hot level]  ++temps [n]  ++noclock [level]  ++fan [n from full]  ++time [unix]  ++utc [minutes]\n"
                 "++set l1 l2 ... [for seconds]  ++auto  ++save  ++defaults\n",
     };
     load();
@@ -385,6 +445,7 @@ int main(void) {
     craft_pin_take(NTC_PIN);
     sensors_start();
     craft_init(&device);
+    fans_start();
     uint32_t last = craft_ms();
     for (;;) {
         craft_poll();

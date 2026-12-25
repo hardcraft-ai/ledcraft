@@ -11,6 +11,8 @@ void lamp_defaults(lamp_config_t *c) {
     c->warm = 600;
     c->hot = 750;
     c->hot_level = 2000;
+    c->fan_from = 380;
+    c->fan_full = 520;
     c->sensors = 1;
     c->no_clock = 0;
 }
@@ -26,6 +28,8 @@ const char *lamp_check(const lamp_config_t *c) {
         return "a share above 100 %";
     if (c->moon_channel > LAMP_CHANNELS) return "no such moon channel";
     if (c->sensors < 1 || c->sensors > LAMP_SENSORS) return "1 to 8 thermometers";
+    if (c->fans > LAMP_FANS) return "at most two fans";
+    if (c->fan_from < 0 || c->fan_from >= c->fan_full) return "a fan must start below its full speed";
     if (c->warm >= c->hot) return "dimming must start below the hot limit";
     if (c->utc_offset < -720 || c->utc_offset > 840) return "UTC offset";
     return NULL;
@@ -78,6 +82,18 @@ uint16_t lamp_heat(const lamp_config_t *c, int t) {
     if (t <= c->warm) return LAMP_FULL;
     return (uint16_t)(LAMP_FULL - (int32_t)(LAMP_FULL - c->hot_level) * (t - c->warm) / (c->hot - c->warm));
 }
+
+#define FAN_LEAST 2500                  // below a fifth many fans do as they like
+#define FAN_REST  30                    // tenths cooler than where it starts, it stops
+uint16_t lamp_fan(const lamp_config_t *c, int t, uint16_t was) {
+    if (!c->fans) return 0;
+    if (t == LAMP_NO_SENSOR || t >= c->fan_full) return LAMP_FULL;
+    if (t < (was ? c->fan_from - FAN_REST : c->fan_from)) return 0;
+    if (t <= c->fan_from) return FAN_LEAST;
+    return (uint16_t)(FAN_LEAST + (int32_t)(LAMP_FULL - FAN_LEAST) * (t - c->fan_from) / (c->fan_full - c->fan_from));
+}
+
+int lamp_felt(int t, bool stuck) { return t == LAMP_NO_SENSOR || !stuck ? t : t + 100; }
 
 int lamp_hottest(const int *t, int n) {
     int most = LAMP_NO_SENSOR;

@@ -4,6 +4,7 @@
 // Lengths in cm, x to the right and y towards the viewer's back; depth is measured down from the water's surface.
 import { areaOf, chain, colour, inset, lattice, split } from './panels.js';
 import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER } from './data.js';
+import * as H from './housing.js';
 
 export const NM = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
 const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take, 4 V at least left for driver and rectifier
@@ -103,6 +104,8 @@ export const DEFAULTS = {
   // tiles: one small LED board a cluster, all alike, and a controller board; one: all on one board
   board: { build: 'panels', width: 570, height: 470 },
   cooling: { ambient: 28, limit: 55, sink: null },                                           // °C round the lamp, °C the LED boards may have at midday, the heatsink's K/W
+  // round boards over the tank (housing.js): frame oak, aluminium or none; lid aluminium or plywood; legs or wires; rim: cm of glass above the water
+  housing: { frame: 'oak', lid: 'aluminium', hang: 'legs', fan: true, rim: 3 },
   day: { noon: '15:00' },
   counts: null, positions: null, emitters: {},
 };
@@ -129,6 +132,7 @@ export function complete(d) {
   if (o.cooling.sink != null) range('cooling.sink', o.cooling.sink, 0.01, 50);
   range('board.width', o.board.width, 100, 1500); range('board.height', o.board.height, 100, 1500);
   if (!BUILDS.includes(o.board.build)) throw Error(`no build "${o.board.build}": ${BUILDS.join(', ')}`);
+  H.check(o.housing); if (o.board.build !== 'panels') o.housing.frame = 'none';
   if (o.lamp.clusters != null) range('lamp.clusters', o.lamp.clusters, 1, 200);
   if (!DRIVERS[o.drive.driver]) throw Error(`no driver "${o.drive.driver}": ${Object.keys(DRIVERS).join(', ')}`);
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(o.day.noon)) throw Error('day.noon is HH:MM');
@@ -290,7 +294,8 @@ export function design(input) {
 const alikeOn = (count, boards) => { const near = Math.max(1, Math.round(count / boards)); return near * boards >= 0.88 * count ? near : near + 1; };      // the reserve may give a little
 function lay(input) {
   const o = complete(input), p = o.tank.outline, k = absorption(o.target.tint), pass = o.lamp.cover * o.lamp.optics;
-  const on = {}, sheets = o.board.build === 'panels' ? split(inset(p, Math.max(1, o.lamp.margin - 4)), [o.board.width / 10, o.board.height / 10], inside) : null;
+  const fill = inset(p, Math.max(1, o.lamp.margin - 4, H.wall(o.housing))), house = o.board.build === 'panels' ? H.build(o, fill, inside, toEdge) : null;      // the frame no wider than the tank
+  const on = {}, sheets = o.board.build === 'panels' ? split(fill, [o.board.width / 10, o.board.height / 10], inside) : null;
   const clusters = sheets ? sheets.map(s => { const b = bounds(s.line); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; }) : o.positions || spots(o), notes = [], say = (level, text) => notes.push({ level, text });
   const tiles = o.board.build === 'tiles', per = {};
   for (const c of o.channels) on[c] = emitterAt(o.set[c], o.drive.mA);
@@ -367,11 +372,16 @@ function lay(input) {
   if (!one && !panels && crowd > 12) say('look', `${crowd} LEDs in one cluster: more clusters spread the heat and the light.`);
   if (o.drive.supply > 60) say('bad', 'Keep the supply at 60 V or less.');
 
-  const warm = panels ? spread(o, on, peak, panels) : cooling(o, on, counts, peak, clusters, leds, one);
+  const warm = panels ? spread(o, on, peak, panels, house) : cooling(o, on, counts, peak, clusters, leds, one);
   if (panels) {
     if (o.positions || o.lamp.clusters) say('look', 'Clusters placed by hand are for the other two ways to build: here the LEDs are spread evenly over the boards.');
-    if (warm.board > o.cooling.limit) say('look', `The boards get ${warm.board.toFixed(0)} °C under the LEDs at midday, ${o.cooling.limit} °C was allowed. More LEDs at less current, a smaller "From the edge" so that the boards are larger, or moving air.`);
+    if (warm.board > o.cooling.limit) say('look', `The boards get ${warm.board.toFixed(0)} °C under the LEDs at midday, ${o.cooling.limit} °C was allowed. More LEDs at less current, a smaller "From the edge" so that the boards are larger, or ${house && !house.fans.length ? 'a fan' : 'cooler air round it'}.`);
     if (warm.full > 75) say('look', `With every LED full the boards would get ${warm.full.toFixed(0)} °C: the firmware dims from 60 °C on.`);
+    if (house) {
+      if (house.hang === 'legs' && house.rest < 5) say('look', `The frame's lower edge would be ${(house.below / 10).toFixed(1)} cm under the LEDs, ${house.rest < 0 ? 'below' : 'on'} the edge of the glass: hang the lamp higher, ${Math.ceil(house.below / 10 + o.housing.rim + 0.5)} cm above the water or more.`);
+      if (house.frame.kind === 'aluminium' && house.lid.kind === 'aluminium') say('look', 'Frame and lid of metal leave the radio only the way down, through the shield: Wi-Fi and Bluetooth reach less far. Oak or a plywood lid lets them through.');
+      if (house.fans.length && warm.still > 60) say('look', `With the fan stopped the boards would get ${warm.still.toFixed(0)} °C at midday: the firmware notices and dims.`);
+    }
     const long = runs.reduce((s, r) => s + r.leds / most(o, on[r.channel].vf), 0) / runs.length;
     if (runs.length > 8 && long < 0.4) say('look', `${runs.length} driver modules with few LEDs each: every board drives its own. They cost more than the LEDs do. Fewer colours, or larger boards, take fewer.`);
     if (panels.list.length > 8) say('look', `The controller's outputs reach ${panels.list.length} boards: not tried with that many.`);
@@ -382,7 +392,7 @@ function lay(input) {
   if (warm.chip > HEAT.chip) say('bad', `The hottest LEDs get about ${warm.chip.toFixed(0)} °C inside. Less current, more LEDs.`);
   if (one && Math.max(one.half, one.tall) > 50) say('look', `The LED boards are ${Math.round(2 * one.half)} × ${Math.round(2 * one.tall)} mm. Up to 100 × 100 mm they are cheap: more clusters make them smaller.`);
 
-  return { ...o, on, per, tile: one, panels, clusters, holds, leds, counts, peak, strings: runs, field, target_field: target, floor, top, tone, absorb: k, notes,
+  return { ...o, on, per, tile: one, panels, house, clusters, holds, leds, counts, peak, strings: runs, field, target_field: target, floor, top, tone, absorb: k, notes,
     watts: { full, day, heat, supply: Math.ceil(full / 0.9 / 0.8 / 10) * 10, sink: warm }, points: curve(o, peak),
     dli: 0, ...daily(o, peak, target.mean) };
 }
@@ -418,13 +428,16 @@ export function patch(cm2) {                 // K/W from under the LED to the ai
   const a = cm2 / 1e4, b = Math.sqrt(a / Math.PI);
   return 1 / (HEAT.sheet.dark * a) + Math.max(0, Math.log(b / HEAT.fr4.spot) - 0.75) / (2 * Math.PI * HEAT.fr4.copper);
 }
-function spread(o, on, peak, panels) {
+function spread(o, on, peak, panels, house) {
+  const all = panels.list.reduce((s, p) => s + panels.types[p.type].area, 0), blow = { now: 1 }, over1 = (t, lost) => house ? H.rise(house, lost / (t.area / 1e4), blow.now, all) : lost / (HEAT.sheet.dark * t.area / 1e4);
   const c = o.cooling, day = k => Math.min(100, peak[k]) / 100, at = share => Math.max(...panels.types.map(t => {
     const each = t.area / t.leds.length, power = t.leds.reduce((s, l) => s + on[l.channel].watts * share(l.channel), 0), lost = t.strings.length * HEAT.fr4.driver[0] + power * HEAT.fr4.driver[1];
-    return lost / (HEAT.sheet.dark * t.area / 1e4) + t.leds.reduce((s, l) => s + on[l.channel].heat * share(l.channel), 0) / (HEAT.sheet.dark * t.area / 1e4) + Math.max(...t.leds.map(l => on[l.channel].heat * share(l.channel))) * (patch(each) - 1 / (HEAT.sheet.dark * each / 1e4));
+    return over1(t, lost + t.leds.reduce((s, l) => s + on[l.channel].heat * share(l.channel), 0)) + Math.max(...t.leds.map(l => on[l.channel].heat * share(l.channel))) * (patch(each) - 1 / (HEAT.sheet.dark * each / 1e4));
   }));
-  const over = Math.max(...o.channels.map(k => on[k].heat * day(k) * (HEAT.pad.panels + (o.set[k].rth ?? HEAT.led)))), board = c.ambient + at(day);
-  return { day: panels.list.reduce((s, p) => s + panels.types[p.type].leds.reduce((a, l) => a + on[l.channel].heat * day(l.channel), 0), 0), need: null, board, full: c.ambient + at(() => 1), chip: board + over, over };
+  const over = Math.max(...o.channels.map(k => on[k].heat * day(k) * (HEAT.pad.panels + (o.set[k].rth ?? HEAT.led)))), still = (blow.now = 0, c.ambient + at(day));
+  const run = share => { let v = 1; for (let i = 0; i < 40; i++) { blow.now = v; v += 0.5 * (H.speed(c.ambient + at(share)) - v); } blow.now = v; return [c.ambient + at(share), v]; };      // the firmware's fan follows the thermometer
+  const [board, fan] = house?.fans.length ? run(day) : [still, 0], [full] = house?.fans.length ? run(() => 1) : [c.ambient + at(() => 1)];
+  return { fan, still, day: panels.list.reduce((s, p) => s + panels.types[p.type].leds.reduce((a, l) => a + on[l.channel].heat * day(l.channel), 0), 0), need: null, board, full, chip: board + over, over };
 }
 
 // Temperatures, °C, with the heat going from chip to pad to aluminium to heatsink to air. need: the heatsink that keeps the
@@ -439,6 +452,7 @@ function cooling(o, on, counts, peak, clusters, leds, one) {
 }
 
 export function warmth(d) {                 // the same in words
+  if (d.house) { const w = d.watts.sink, c = d.cooling, f = d.house.fans.length; return [`${w.day.toFixed(0)} W of heat leaves the boards through the housing${f ? `, ${f > 1 ? 'two fans' : 'a fan'} at ${Math.round(100 * w.fan)} % of full speed` : ', without a fan'}: under the LEDs ${w.board.toFixed(0)} °C at midday in ${c.ambient} °C air${f ? ` (${w.still.toFixed(0)} °C if ${f > 1 ? 'both' : 'it'} stopped)` : ''}, ${w.full.toFixed(0)} °C if every LED were full and nothing dimmed; the hottest chip ${w.chip.toFixed(0)} °C`]; }
   if (d.panels) return [`No heatsink: ${d.watts.sink.day.toFixed(0)} W of heat leaves the boards themselves, if the air can move on both sides. Under the LEDs ${d.watts.sink.board.toFixed(0)} °C at midday in ${d.cooling.ambient} °C air, ${d.watts.sink.full.toFixed(0)} °C if every LED were full and nothing dimmed; the hottest chip ${d.watts.sink.chip.toFixed(0)} °C`];
   const c = d.cooling, w = d.watts.sink, side = v => { const cm = Math.ceil(Math.sqrt(v)); return `${cm} × ${cm} cm`; };
   return [`Heatsink: ${w.need.toFixed(2)} K/W or less keeps the LED boards at ${c.limit} °C at midday in ${c.ambient} °C air (${w.day.toFixed(0)} W of heat). A level aluminium sheet of 3 mm does it with about ${side(w.dark)} painted dark, ${side(w.bare)} bare, air on both sides`,
@@ -478,6 +492,7 @@ export function commands(d) {               // what the firmware is told, over U
   const moon = d.channels.indexOf(pr.moon);
   if (moon >= 0 && dr.floor < 1) out.push(`++moon ${moon + 1} 0.2`);
   if (d.tile) out.push(`++temps ${sensors(d)}`);
+  if (d.house) out.push(`++fan ${d.house.fans.length}${d.house.fans.length ? ` ${H.FANS.from} ${H.FANS.full}` : ''}`);
   out.push(`++ramp ${pr.ramp[0]} ${pr.ramp[1]}`, '++save');
   return out;
 }
