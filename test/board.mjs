@@ -15,7 +15,7 @@ const small = { preset: 'planted-low', tank: { width: 40, depth_front_back: 30, 
 const lamps = {
   sheet: small,                                              // one board, a round plug
   'plug-sheets': { preset: 'planted-low', tank: { width: 80, depth_front_back: 40, water: 40 }, drive: { supply: 19 } },
-  sheets: { preset: 'reef-lps', tank: { shape: 'trapezoid', width: 70, back: 40, depth_front_back: 50, water: 50 } },       // two kinds
+  sheets: { camera: 'side', preset: 'reef-lps', tank: { shape: 'trapezoid', width: 70, back: 40, depth_front_back: 50, water: 50 } },       // two kinds
   long: { preset: 'planted-low', tank: { width: 120, depth_front_back: 45, water: 50 } },                                   // three alike
   groups: { preset: 'reef-lps', tank: { width: 200, depth_front_back: 100, water: 60 }, drive: { supply: 30 } },            // supply to more than one board
   plug: { ...small, ...tiles },
@@ -109,7 +109,7 @@ for (const [name, input] of Object.entries(lamps)) {
   const files = K.boardFiles(d, list, input, texts);
   if (out) for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(`${out}/${name}/${n}`), { recursive: true }); writeFileSync(`${out}/${name}/${n}`, t); }
   if (['plug', 'plug-one', 'sheet', 'sheets', 'long'].includes(name)) {
-    const kept = await K.folder({ name, ...input }, get, files); if (d.house) for (const f of ['README.md', 'cutlist.csv', 'shopping.csv', 'lid.dxf', 'lid.svg', 'shield.dxf', 'shield.svg']) { const k = Object.keys(kept).find(n => n.endsWith('housing/' + f)); assert.ok(k, `${name}: housing/${f}`); assert.ok(!/NaN|undefined|\[object/.test(typeof kept[k] === 'string' ? kept[k] : new TextDecoder().decode(kept[k])), `${name}: ${f}`); }
+    const kept = await K.folder({ name, ...input }, get, files); assert.ok(['cost.md', ...(d.camera === 'side' ? ['camera.md'] : [])].every(f => !d.panels || Object.keys(kept).some(n => n.endsWith('/' + f))), 'the price in the folder'); if (d.house) for (const f of ['README.md', 'cutlist.csv', 'shopping.csv', 'lid.dxf', 'lid.svg', 'shield.dxf', 'shield.svg']) { const k = Object.keys(kept).find(n => n.endsWith('housing/' + f)); assert.ok(k, `${name}: housing/${f}`); assert.ok(!/NaN|undefined|\[object/.test(typeof kept[k] === 'string' ? kept[k] : new TextDecoder().decode(kept[k])), `${name}: ${f}`); }
     const all = await K.zip(kept), back = await K.open('x.zip', all);
     assert.deepEqual(back.design, { name, ...input }); assert.deepEqual(back.board, files);
     assert.deepEqual((await K.open('b.zip', await K.zip(Object.fromEntries(Object.entries(files).map(([k, v]) => ['b/' + k, v]))))).board, files, 'the boards alone');

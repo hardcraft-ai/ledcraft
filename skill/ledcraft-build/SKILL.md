@@ -38,10 +38,12 @@ driver module is made for (300, 350, 500, 600, 700 or 1000 mA).
 4. **Changes by hand or with PCBCraft:** the folder of a packed ZIP is laid out as PCBCraft has its projects. Put it into the user's workspace
    (`pcbcraft home` tells where) and use its name: `pcbcraft check NAME`, `pcbcraft move`, `pcbcraft route`. LEDs are moved in the design, not on the
    board. A new board from the design overwrites the old one: agree with the user first.
-5. **Before ordering:** fill the zones, run KiCad's checks, have someone review them. Boards over the tank: FR-4, 2 layers. Boards of one
+5. **Find the driver modules before ordering boards.** The LDD-HS kind that fits them is going out of production (December 2026). If the user cannot get enough,
+   stop here and say it: the successor NLDD-H has pins and does not fit the boards yet.
+6. **Before ordering:** fill the zones, run KiCad's checks, have someone review them. Boards over the tank: FR-4, 2 layers. Boards of one
    kind are alike, but `parts.csv` has parts for the controller's board alone. Small LED boards: aluminium, 1 layer, one for each cluster. For one large board ask the maker about two layers with the metal **at the bottom**, the vias and the size. Say that no such board
    has been built yet.
-6. **Heat:** boards over the tank need the housing's fan, or as bare boards moving air above and below, nothing else. For the other two `show` gives the heatsink: paste and four screws under every LED board; the thermometer of each to the controller, as `wiring.md` says.
+7. **Heat:** boards over the tank need the housing's fan, or as bare boards moving air above and below, nothing else. For the other two `show` gives the heatsink: paste and four screws under every LED board; the thermometer of each to the controller, as `wiring.md` says.
 
 ## The housing
 

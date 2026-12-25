@@ -2,6 +2,7 @@
 // The design page: the form, the pictures and the files. What it shows is worked out in engine.js.
 import { DRIVERS, EMITTERS, PRESETS } from './data.js';
 import * as B from './board.js';
+import * as C from './cost.js';
 import * as E from './engine.js';
 import * as K from './pack.js';
 import { routing } from './router.js';
@@ -23,7 +24,7 @@ function update(fresh) {
   if (fresh || showDepth === null) showDepth = d.target.depth;
   showDepth = Math.min(showDepth, d.tank.water);
   history.replaceState(null, '', '#' + pack(input));
-  fill(); draw(); words(); stale(); wholeSoon();
+  fill(); draw(); words(); stale(); wholeSoon(); money();
   return true;
 }
 function fill() {
@@ -331,7 +332,7 @@ tank.onkeydown = e => { const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], 
 // ---- the circuit board: placed here, routed by PCBCraft's engine in a worker, drawn as it goes
 
 let made = null, worker = null, at = 0;                // made: { files, list: [{ title, path, scene, metrics, what }], of: the design it is from }
-const isFor = () => JSON.stringify({ ...input, name: d.name });
+const isFor = () => JSON.stringify({ ...input, name: d.name, order: 0, camera: 0 });      // what the boards do not depend on is left out
 const ask = (req, tell) => new Promise((ok, no) => {
   worker ??= new Worker(new URL('router.js', import.meta.url), { type: 'module' });
   worker.onmessage = e => e.data.progress ? tell?.(e.data.progress) : e.data.answer.ok ? ok(e.data.answer) : no(Error(e.data.answer.error));
@@ -361,7 +362,7 @@ function dressed(scene, text, files, folder) {
 const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 'too close'], [m.edge, 'at the edge'], [m.courtyard, 'parts on each other'], [m.keepout, 'in a kept-out area']].filter(q => q[0]).map(q => q.join(' ')).join(', ');
 function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
-  document.querySelector('[data-get=board]').disabled = !made;
+  document.querySelector('[data-get=board]').disabled = !made; $('noboards').hidden = !!made;
   $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
   if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : `✓ All connected${made.took ? `, routed in ${made.took}` : ''}. Not built or tested by anyone yet.`;
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
@@ -463,13 +464,51 @@ document.querySelectorAll('[data-get]').forEach(b => b.onclick = async () => {
   if (kind === 'txt') save(`${name}-lamp.txt`, E.commands(d).join('\n') + '\n', 'text/plain');
   if (kind === 'link') { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }
 });
+// ---- the three steps: the tank, the boards, the price. The page is one; a step shows its part
+
+let stage = 0;
+const NEXT = { 1: 'Next: boards and light →', 2: 'Next: what it costs →' };
+function go(n, quiet) {
+  if (n === stage) return; stage = n; document.body.dataset.step = n;
+  document.querySelectorAll('[data-go]').forEach(b => { const k = +b.dataset.go; if (k === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('done', k < n); });
+  $('back').style.visibility = n > 1 ? '' : 'hidden'; $('next').textContent = NEXT[n] || 'Take everything (ZIP)';
+  if (!quiet) scrollTo({ top: 0 });
+  if (d) { draw(); money(); }
+}
+document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => go(+b.dataset.go); });
+$('back').onclick = () => go(stage - 1); $('toboards').onclick = () => { go(2); $('boardview').scrollIntoView(); };
+$('next').onclick = () => stage < 3 ? go(stage + 1) : document.querySelector('[data-get="all"]').click();
+
+// ---- the price (cost.js)
+
+const row = (...cells) => { const tr = document.createElement('tr'); for (const [i, c] of cells.entries()) { const td = document.createElement('td'); if (c instanceof Node) td.append(c); else td.textContent = c; if (i && /^€|^–$/.test(td.textContent)) td.className = 'sum'; tr.append(td); } return tr; };
+const heads = (...names) => { const tr = document.createElement('tr'); for (const n of names) { const th = document.createElement('th'); th.textContent = n; if (/^(Boards|Soldering|Shipping|Together|Price|Whole lamp)$/.test(n)) th.className = 'sum'; tr.append(th); } return tr; };
+const rowsOf = (title, rows, total) => rows ? [heads(title, 'Price'), ...rows.map(r => { const tr = row(r.what + (r.count > 1 ? `, ${r.count}` : ''), C.range(r)); if (r.by === 'guess') { tr.className = 'guess'; tr.title = 'Our guess: no seller was asked'; tr.cells[1].textContent = '~ ' + tr.cells[1].textContent; } return tr; }), Object.assign(row('Together', C.range(total)), { className: 'best' })] : [];
+function money() {
+  const o = d.order, c = C.cost(d);
+  $('where').textContent = c?.total ? `about ${C.range(c.total)}` : '';
+  if (stage !== 3) return;
+  $('costtotal').textContent = c?.total ? C.range(c.total) : c ? C.NO_TOTAL : 'Prices are worked out for boards over the tank only';
+  $('costwhat').textContent = c?.total ? `${o.lamps > 1 ? `${o.lamps} lamps, ${C.range(c.each)} each; ` : ''}tax of ${o.tax} % included, boards from ${c.best.name}` : '';
+  $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 2.';
+  for (const id of ['fabs', 'sizes', 'makes', 'houserows', 'camerarows', 'partrows']) $(id).replaceChildren();
+  $('driversnote').textContent = c ? C.DRIVERS_GOING : '';
+  if (!c) return;
+  const link = f => { const a = document.createElement('a'); a.href = f.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = f.name; const s = document.createElement('span'); s.append(a, `, ${f.from}`); return s; };
+  $('fabs').replaceChildren(heads('Maker', 'Boards', 'Soldering', 'Shipping', 'Together', ''), ...c.fabs.map(f => { const g = w => { const r = f.rows?.find(q => q.what === w); return r ? r.high ? C.range(r) : '€0' : '–'; }, tr = row(link(f), g('Boards'), g('Soldering'), g('Shipping'), f.total ? C.range(f.total) : '–', f.why || f.notes.join('; ')); ['', 'Boards', 'Soldering', 'Shipping', 'Together'].forEach((n, i) => { tr.cells[i].dataset.name = n; }); if (f === c.best) tr.className = 'best'; return tr; }));
+  const now = `${d.panels.list.length}/${d.strings.length}`;
+  $('sizes').replaceChildren(heads('Size', 'Drivers', 'Maker', 'Whole lamp', ''), ...C.sizes(input, E.design).slice(0, 5).map(s => { const mine = `${s.boards}/${s.drivers}` === now, b = document.createElement('button'); b.type = 'button'; b.textContent = 'Take this'; b.onclick = () => { put('board.width', s.width); put('board.height', s.height); delete input.positions; update(); }; const tr = row(`${s.boards} of ${s.size} mm`, String(s.drivers), s.fab, C.range(s.total), mine ? 'this design' : b); if (mine) tr.className = 'best'; return tr; }));
+  if (c.makes.length) $('makes').replaceChildren(heads('Housing, by who makes it', 'Price'), ...c.makes.map(m => { const tr = row(m.name, C.range(m.total)); if (m === c.house) tr.className = 'best'; return tr; }));
+  $('houserows').replaceChildren(...rowsOf('What the housing takes', c.house?.rows, c.house?.total)); $('camerarows').replaceChildren(...rowsOf('Camera', c.camera?.rows, c.camera?.total)); $('partrows').replaceChildren(...rowsOf('Part', c.parts.rows, c.parts.total));
+}
+
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) bring(f); };
 async function bring(f) {                               // a ZIP, a design or a board, from the button or dropped on the page
   try {
     const got = await K.open(f.name, new Uint8Array(await f.arrayBuffer()));
     take(got.design);
-    if (got.board) await openBoards(got.board);
+    if (got.board) { go(2); await openBoards(got.board); }
     $('took').textContent = `Opened ${f.name}: ${got.board ? `the design and its board${made.list.length > 1 ? 's' : ''}` : 'the design'}.`;
   } catch (e) { $('took').textContent = e instanceof SyntaxError ? 'That file is broken.' : e.message; }
 }
@@ -482,5 +521,6 @@ $('preset').append(...Object.entries(PRESETS).map(([k, p]) => new Option(p.name,
 $('driver').append(...Object.entries(DRIVERS).map(([k, p]) => new Option(p.name, k)));
 const start = () => { try { if (location.hash.length > 1) take(unpack(location.hash.slice(1))); } catch { /* not ours */ } if (!d) { input = {}; update(true); } };
 addEventListener('hashchange', start);
+go(1, true);
 new ResizeObserver(() => { if (d) draw(); }).observe($('views'));
 start();

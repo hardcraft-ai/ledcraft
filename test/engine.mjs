@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { PRESETS } from '../designer/data.js';
 import { EMITTERS } from '../designer/data.js';
+import { place as camera } from '../designer/camera.js';
+import * as C from '../designer/cost.js';
 import * as E from '../designer/engine.js';
 import * as P from '../designer/panels.js';
 import * as H from '../designer/housing.js';
@@ -98,6 +100,21 @@ for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], 
   assert.ok(E.commands(on).some(c => /^\+\+fan 1/.test(c)) && !E.commands(on).includes('++fan 0') && !E.commands(bare).some(c => /^\+\+fan [1-9]/.test(c)), 'the lamp is told of its fans');
   assert.throws(() => E.design({ housing: { frame: 'gold' } }), /housing.frame/); assert.throws(() => E.design({ housing: { fan: 'yes' } }), /housing.fan/);
 }
+// the price: every part of it there, more lamps cheaper each, what is asked for and cannot be had said and not priced
+{
+  const D = o => C.cost(E.design({ tank: { width: 100 }, ...o })), c = D(), v = q => q.low + q.high, by = (x, id) => x.fabs.find(f => f.id === id);
+  near(c.total.low, c.best.total.low + c.parts.total.low + c.house.total.low, 0.01, 'the total is the sum'); assert.equal(c.camera, null);
+  for (const f of c.fabs) if (f.total) { assert.ok(v(c.best.total) <= v(f.total) && f.total.low > 0 && f.total.low <= f.total.high, f.id); near(f.total.high, f.rows.reduce((s, r) => s + r.high, 0), 0.01, f.id); }
+  assert.equal(by(c, 'aisler').total, null); assert.match(by(c, 'aisler').why, /quote/); assert.ok(by(D({ order: { solder: 'self' } }), 'aisler').total, 'bare boards have a price');
+  assert.ok(v(D({ order: { lamps: 10 } }).each) < 0.9 * v(c.total)); assert.ok(v(D({ order: { tax: 0 } }).best.total) < v(c.best.total));
+  assert.ok(v(D({ camera: 'side' }).total) > v(c.total)); assert.ok(v(D({ order: { housing: 'made' } }).total) > v(D({ order: { housing: 'self' } }).total));
+  assert.equal(D({ board: { build: 'tiles' } }), null); assert.equal(D({ housing: { frame: 'none' } }).house, null);
+  const all = C.sizes({ tank: { width: 100 } }, E.design); assert.ok(all.length > 1 && all.every(s => s.total.low > 0)); assert.ok(!/NaN|undefined/.test(C.report(E.design({ tank: { width: 100 }, camera: 'side' }))));
+  assert.match(C.report(E.design({ tank: { width: 120 } })), /\*\*These boards are too large/);
+  for (const [bad, what] of [[{ order: { lamps: 0 } }, /order.lamps/], [{ order: { solder: 'magic' } }, /order.solder/], [{ order: { housing: 'x' } }, /order.housing/], [{ order: { tax: -1 } }, /order.tax/], [{ camera: 'top' }, /camera/]]) assert.throws(() => E.design(bad), what);
+}
+// the camera hangs on an end of the tank, whatever its shape, and looks inwards
+for (const s of ['rect', 'bow', 'corner', 'round', 'hex', 'trapezoid', 'l']) { let o; try { o = E.design({ tank: { shape: s, width: 90, depth_front_back: 60 } }).tank.outline; } catch { continue; } const c = camera(o); assert.ok(E.inside(o, c.at[0] - 2 * c.out[0], c.at[1] - 2 * c.out[1]) && !E.inside(o, c.at[0] + 2 * c.out[0], c.at[1] + 2 * c.out[1]), s); assert.ok(Math.abs(c.out[0]) > 0.6, s); }
 // seen from the front, y = 0: a bow bends towards one, a corner tank's right angle is at the back
 { const y = E.shape('bow', 90, 60).filter(q => q[0] === 45)[0][1]; assert.equal(y, 0); assert.ok(E.shape('corner', 90, 60).some(q => q[0] === 0 && q[1] === 60) && !E.shape('corner', 90, 60).some(q => q[0] === 90 && q[1] === 0)); }
 const base = { board: { build: 'tiles' }, preset: 'reef-lps', tank: { width: 100, water: 70 } }, at = depth => E.design({ ...base, target: { depth } });

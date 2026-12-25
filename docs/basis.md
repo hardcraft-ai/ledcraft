@@ -108,3 +108,18 @@ little through the shield. `rise()` in `designer/housing.js` solves the balance;
 Until someone does this, the figures are calculated only. With a PAR meter: every colour alone at full current, under a
 cluster and between clusters, in air, at 10 cm and at the target depth. Compare with the page, write both down with the
 meter's name, and open an issue. That is the most valuable thing to add to this repository.
+
+## Prices
+
+Read on 25 December 2026, nothing ordered. `designer/cost.js` has the figures; dollars are taken at 1.07 for a euro. The tax you give is added
+to boards and parts; what is bought in shops has it already.
+
+| What | From |
+|---|---|
+| Boards, JLCPCB | their calculator, 5 and 10 pieces of 2-layer FR-4 of several sizes, with the extra for large boards; a curve is drawn through them |
+| Soldering, JLCPCB | set-up, stencil and part fees of their calculator on other boards. The LEDs themselves are among the parts |
+| Boards, PCBWay | their calculator, 5 pieces from 250 to 466 mm; soldering at its lowest price; delivery as shown to the United States |
+| Boards, AISLER | the formula they publish, sets of 3, delivery included. Soldering is not published: ask |
+| LEDs, modules, Pico, converter, plugs | single pieces at a large seller |
+| Clear acrylic, camera | a shop's price |
+| Oak, lid, fan, legs, cutting, workshop, flat cables, supply where marked | **our guess**, wide on purpose |

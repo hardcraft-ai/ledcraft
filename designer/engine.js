@@ -5,6 +5,8 @@
 import { areaOf, chain, colour, inset, lattice, split } from './panels.js';
 import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER } from './data.js';
 import * as H from './housing.js';
+import { CAMERAS } from './camera.js';
+import { MAKES, SOLDER } from './cost.js';
 
 export const NM = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
 const N_WATER = 1.34, KEEP = 0.85;          // KEEP: the share of the supply's voltage a string may take, 4 V at least left for driver and rectifier
@@ -107,6 +109,8 @@ export const DEFAULTS = {
   // round boards over the tank (housing.js): frame oak, aluminium or none; lid aluminium or plywood; legs or wires; rim: cm of glass above the water
   housing: { frame: 'oak', lid: 'aluminium', hang: 'legs', fan: true, rim: 3 },
   day: { noon: '15:00' },
+  camera: 'none',                                                                            // side: a small night camera at the end glass (camera.js)
+  order: { lamps: 1, solder: 'leds', housing: 'cut', tax: 25 },                              // what the price is worked out for (cost.js); tax in %
   counts: null, positions: null, emitters: {},
 };
 export function complete(d) {
@@ -140,6 +144,11 @@ export function complete(d) {
   if (o.tank.shape === 'trapezoid') { o.tank.back ??= Math.round(0.6 * o.tank.width); range('tank.back', o.tank.back, 5, 1000); }
   o.tank.outline ??= shape(o.tank.shape, o.tank.width, o.tank.depth_front_back, o.tank.back);
   if (!(o.tank.outline.length >= 3 && o.tank.outline.length <= 100 && o.tank.outline.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw Error('tank.outline is three corners or more, [x, y] each');
+  if (!(o.camera in CAMERAS)) throw Error(`camera is "${o.camera}": ${Object.keys(CAMERAS).join(', ')}`);
+  if (!(o.order.solder in SOLDER)) throw Error(`order.solder is "${o.order.solder}": ${Object.keys(SOLDER).join(', ')}`);
+  if (!(o.order.housing in MAKES)) throw Error(`order.housing is "${o.order.housing}": ${Object.keys(MAKES).join(', ')}`);
+  if (!(Number.isInteger(o.order.lamps) && o.order.lamps >= 1 && o.order.lamps <= 100)) throw Error('order.lamps is a whole number from 1 to 100');
+  if (!(o.order.tax >= 0 && o.order.tax <= 50)) throw Error('order.tax is 0 to 50 %');
   const set = { ...EMITTERS };
   for (const [k, v] of Object.entries(o.emitters)) set[k] = { ...(EMITTERS[k] || { mark: '?', colour: '#888888', max: 1000 }), ...v };
   o.channels = Object.keys(o.counts || o.target.mix).filter(k => (o.counts || o.target.mix)[k] > 0);

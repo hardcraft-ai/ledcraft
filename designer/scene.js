@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './viewer/vendor/OrbitControls.js';
 import { RoomEnvironment } from './viewer/vendor/RoomEnvironment.js';
 import * as E from './engine.js';
+import { place } from './camera.js';
 import { DEPTH, FAN, STACK } from './housing.js';
 import { CAUSTIC, noise, populate, soak, wet } from './life.js';
 import { inset } from './panels.js';
@@ -113,6 +114,14 @@ export function start(canvas, trouble) {
         }` });
     const sheets = (n, wayX) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, fixed = wayX ? -dep / 2 + dep * t : -w / 2 + w * t, long = wayX ? w : dep, runs = []; let from = null; for (let s = 0; s <= 60; s++) { const q = -long / 2 + long * s / 60, on = s > 0 && s < 60 && (wayX ? space.inside(q, fixed) : space.inside(fixed, q)); if (on && from === null) from = q - long / 60; if (!on && from !== null) { runs.push([from, q]); from = null; } } for (const [a, c] of runs) { const m = new THREE.Mesh(new THREE.PlaneGeometry(c - a, H - ground), shaft); m.position.set(wayX ? (a + c) / 2 : fixed, (floor) / 2, wayX ? fixed : (a + c) / 2); if (!wayX) m.rotation.y = Math.PI / 2; m.geometry.computeVertexNormals(); if (!wayX) m.geometry.attributes.normal.array.forEach((v, j, A) => { A[j] = j % 3 === 0 ? 1 : 0; }); m.renderOrder = 3; all.add(m); } } };
     sheets(7, true); sheets(5, false);
+
+    // the camera at the end glass: a box, its hook over the rim, the lens and two infrared LEDs to the glass, the lead down to the floor
+    if (d.camera === 'side') {
+      const c = place(line), g = new THREE.Group(), y = -H * 0.45, gap = WALL + 0.1; g.name = 'camera'; g.position.set(c.at[0], 0, -c.at[1]); g.rotation.y = Math.atan2(c.out[0], -c.out[1]);
+      g.add(bar(4.2, 7.5, 2.6, K.black, 0, y, gap + 1.7), bar(1.6, rim + 0.3 - y, 0.25, K.aluminium, 0, (rim + 0.3 + y) / 2, gap + 0.15), bar(1.6, 0.25, gap + 1.4, K.aluminium, 0, rim + 0.35, (gap - 0.8) / 2), bar(1.6, 2.2, 0.25, K.aluminium, 0, rim - 0.7, -0.95));
+      const eye = pin(0.9, 0.5, K.screw, 0, y + 1.6, gap + 0.2, 24); eye.rotation.x = Math.PI / 2; g.add(eye); for (const x of [-1.2, 1.2]) { const e = pin(0.28, 0.4, K.dark, x, y - 1.6, gap + 0.25, 12); e.rotation.x = Math.PI / 2; g.add(e); }
+      const lead = pin(0.18, y - 3.7 - (base - tall), K.black, 0, (y - 3.7 + base - tall) / 2, gap + 2.6, 8); g.add(lead); all.add(g);
+    }
 
     // the lamp. Its LEDs' faces are at y = L
     const lamp = new THREE.Group(), lidPart = new THREE.Group(), boards = new THREE.Group(), low = new THREE.Group(), spin = []; lamp.add(lidPart, boards, low); all.add(lamp);
