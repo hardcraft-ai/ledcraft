@@ -82,15 +82,15 @@ export function build(o, line, inside, toEdge) {
 
 // Heat from the boards in the housing: to the air stream and the lid above, through still air and the shield below.
 // K for flux W/m² of board, mean over the board; the fan at a share of its full speed. basis.md has the figures' reasons.
-export function rise(h, flux, share, boards) {      // boards: cm² of them in all
+export function rise(h, flux, share, boards, air = false) {      // boards: cm² of them in all; air: that of the air above the boards
   const k = HEAT.house, blown = Math.min(10, k.blown / Math.sqrt(boards / 1e4 / Math.max(1, h.fans.length))), blows = h.fans.length > 0 && share > 0, inside = blows ? Math.max(k.still, blown * Math.sqrt(share)) : k.still, stream = blows ? 2 * h.fans.length * FAN.flow * share / 3600 * k.air / (boards / 1e4) : 0;
   const lid = 1 / (1 / k.outside + h.lid.thick / 1000 / k[h.lid.kind]), down = 1 / (1 / (k.radiant + k.pocket) + 1 / k.under), lit = h.lid.kind === 'plywood' ? k.radiant : k.metal;
   // what leaves the board for 1 K above the room: solved for the air between and the lid
-  let air = 0.5, top = 0.4;
+  let mid = 0.5, top = 0.4; const blowsAir = on => on ? mid : (1 + top) / 2;
   for (let i = 0; i < 200; i++) {
-    if (blows) { air = inside * (1 + top) / (stream + 2 * inside); top = (lit + inside * air) / (lit + inside + lid); } else top = (lit + inside) / (lit + inside + lid);
+    if (blows) { mid = inside * (1 + top) / (stream + 2 * inside); top = (lit + inside * mid) / (lit + inside + lid); } else top = (lit + inside) / (lit + inside + lid);
   }
-  return flux / (down + lit * (1 - top) + (blows ? inside * (1 - air) : inside * (1 - top)));
+  return (air ? blowsAir(blows) : 1) * flux / (down + lit * (1 - top) + (blows ? inside * (1 - mid) : inside * (1 - top)));
 }
 export const FANS = { from: 38, full: 52, least: 0.25 };                       // °C under the LEDs: the fan starts, runs full
 export const speed = t => t < FANS.from ? 0 : Math.min(1, FANS.least + (1 - FANS.least) * (t - FANS.from) / (FANS.full - FANS.from));

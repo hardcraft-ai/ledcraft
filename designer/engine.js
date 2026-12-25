@@ -3,7 +3,7 @@
 // firmware's settings. No drawing and no files here: the design page and tools/ledcraft.mjs both run this.
 // Lengths in cm, x to the right and y towards the viewer's back; depth is measured down from the water's surface.
 import { areaOf, chain, colour, inset, lattice, split } from './panels.js';
-import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER } from './data.js';
+import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER, MODULE } from './data.js';
 import * as H from './housing.js';
 import { CAMERAS } from './camera.js';
 import { MAKES, SOLDER } from './cost.js';
@@ -226,7 +226,16 @@ function share(o, counts, clusters) {
   }
   return holds;
 }
-const most = (o, vf) => Math.max(1, Math.floor(Math.min(o.drive.supply * KEEP, o.drive.supply - 4) / vf));    // LEDs in a string
+const leaves = o => Math.min(o.drive.supply * KEEP, o.drive.supply - MODULE.drop - (o.drive.supply <= 24 ? 1.2 : 0));      // V for a string; a round plug has the rectifier's diodes too
+const most = (o, vf) => Math.max(1, Math.floor(leaves(o) / vf + 1e-9));    // LEDs in a string
+// The fewest: the module gives no less than 6 V. A little more is asked for, as a warm LED takes less, where the supply allows it
+const modules = o => o.drive.driver === 'pwm' && o.board.build !== 'one';
+const fewest = (o, vf) => { if (!modules(o)) return 1; const full = most(o, vf), n = Math.ceil(1.05 * MODULE.least / vf); return n <= full ? n : Math.min(full, Math.ceil(MODULE.least / vf)); };
+const enough = (o, vf, n) => { const low = fewest(o, vf); while (n > 0 && Math.floor(n / Math.ceil(n / most(o, vf))) < low) n++; return n; };      // n LEDs or a few more, in strings none too short
+const enoughOn = (o, vf, n, boards) => {     // the same for n LEDs on each of so many small boards, whose chains are joined
+  const low = fewest(o, vf), full = most(o, vf), short = n => { const k = Math.ceil(n / full); return [Math.floor(n / k), Math.ceil(n / k)].some(z => Math.floor(boards / Math.ceil(boards / Math.max(1, Math.floor(full / z)))) * z < low); };
+  while (short(n) && n < 60) n++; return n;
+};
 // One LED board, the same for every cluster: a row for each chain of a colour, the longest in the middle, wires at both
 // ends, so that one copper layer does without crossings. Lengths in mm from the middle of the LEDs, x to the right and
 // y down on the board's LED side. A chain too long for a row turns round at its end.
@@ -323,14 +332,15 @@ function lay(input) {
     if (counts[c] > 500) throw Error(`${counts[c]} LEDs of ${c}: too little of the light gets there`);
     if (tiles) {                             // the same number on every board; a little of the reserve may go, never all of it
       const n = clusters.length;
-      per[c] = o.counts ? Math.max(1, Math.ceil(counts[c] / n)) : alikeOn(counts[c], n);
-      if (o.counts && per[c] * n !== counts[c]) say('look', `${o.set[c].name}: ${per[c] * n} LEDs instead of ${counts[c]}, so that all ${n} LED boards are alike.`);
+      per[c] = enoughOn(o, on[c].vf, o.counts ? Math.max(1, Math.ceil(counts[c] / n)) : alikeOn(counts[c], n), n);
+      if (o.counts && per[c] * n !== counts[c]) say('look', `${o.set[c].name}: ${per[c] * n} LEDs instead of ${counts[c]}, so that all ${n} LED boards are alike and no string is too short for its driver.`);
       counts[c] = per[c] * n;
     }
     if (sheets) {                            // by each board's area, so that boards alike get alike LEDs
       const areas = sheets.map(s => areaOf(s.line)), whole = areas.reduce((a, b) => a + b), part = f => areas.map(a => f(counts[c] * a / whole - 1e-6)), sum = l => l.reduce((a, b) => a + b);
       let each = part(Math.round); if (sum(each) < 0.88 * counts[c]) each = part(Math.ceil);
-      if (o.counts && sum(each) !== counts[c]) say('look', `${o.set[c].name}: ${sum(each)} LEDs instead of ${counts[c]}, so that boards of the same shape are alike.`);
+      each = each.map(n => enough(o, on[c].vf, n));
+      if (o.counts && sum(each) !== counts[c]) say('look', `${o.set[c].name}: ${sum(each)} LEDs instead of ${counts[c]}, so that boards of the same shape are alike and no string is too short for its driver.`);
       sheets.forEach((s, i) => { (s.per ??= {})[c] = each[i]; }); counts[c] = sum(each);
     }
     peak[c] = 100 * flux / (counts[c] * on[c].photons);
@@ -367,7 +377,7 @@ function lay(input) {
   for (const c of o.channels) {
     if (peak[c] > 100) say('bad', `${o.set[c].name}: ${counts[c]} LEDs are too few, the target takes ${Math.round(peak[c])} % of their light.`);
     if (o.drive.mA > o.set[c].max) say('bad', `${o.set[c].name}: ${o.drive.mA} mA is above the ${o.set[c].max} mA it is taken to stand.`);
-    if (o.set[c].vf > Math.min(o.drive.supply * KEEP, o.drive.supply - 4)) say('bad', `${o.set[c].name}: one LED needs more voltage than a ${o.drive.supply} V supply leaves.`);
+    if (o.set[c].vf > leaves(o)) say('bad', `${o.set[c].name}: one LED needs more voltage than a ${o.drive.supply} V supply leaves.`);
     if (peak[c] < DRIVERS[o.drive.driver].floor * 1.5) say('look', `${o.set[c].name} runs at ${peak[c].toFixed(0)} % at midday, close to the driver's lowest level (${DRIVERS[o.drive.driver].floor} %). Fewer LEDs or less current dims better.`);
   }
   if (DRIVERS[o.drive.driver].floor >= 1) say('look', `This driver goes from ${DRIVERS[o.drive.driver].floor} % straight to off: no moonlight, and the dawn starts with a step. A deep-dimming driver has both.`);
@@ -381,10 +391,13 @@ function lay(input) {
   if (!one && !panels && crowd > 12) say('look', `${crowd} LEDs in one cluster: more clusters spread the heat and the light.`);
   if (o.drive.supply > 60) say('bad', 'Keep the supply at 60 V or less.');
 
+  if (modules(o) && runs.some(r => r.volts < MODULE.least - 1e-6)) say('bad', `The driver modules need strings of ${MODULE.least} V or more. ${o.drive.supply} V leaves room for too few LEDs in a string: a higher supply voltage.`);
+
   const warm = panels ? spread(o, on, peak, panels, house) : cooling(o, on, counts, peak, clusters, leds, one);
   if (panels) {
     if (o.positions || o.lamp.clusters) say('look', 'Clusters placed by hand are for the other two ways to build: here the LEDs are spread evenly over the boards.');
     if (warm.board > o.cooling.limit) say('look', `The boards get ${warm.board.toFixed(0)} °C under the LEDs at midday, ${o.cooling.limit} °C was allowed. More LEDs at less current, a smaller "From the edge" so that the boards are larger, or ${house && !house.fans.length ? 'a fan' : 'cooler air round it'}.`);
+    if (modules(o) && warm.air > MODULE.air) say('look', `The air round the driver modules gets ${warm.air.toFixed(0)} °C at midday; they are meant for ${MODULE.air} °C at most. ${house && !house.fans.length ? 'A fan, or c' : 'C'}ooler air round the lamp.`);
     if (warm.full > 75) say('look', `With every LED full the boards would get ${warm.full.toFixed(0)} °C: the firmware dims from 60 °C on.`);
     if (house) {
       if (house.hang === 'legs' && house.rest < 5) say('look', `The frame's lower edge would be ${(house.below / 10).toFixed(1)} cm under the LEDs, ${house.rest < 0 ? 'below' : 'on'} the edge of the glass: hang the lamp higher, ${Math.ceil(house.below / 10 + o.housing.rim + 0.5)} cm above the water or more.`);
@@ -439,14 +452,16 @@ export function patch(cm2) {                 // K/W from under the LED to the ai
 }
 function spread(o, on, peak, panels, house) {
   const all = panels.list.reduce((s, p) => s + panels.types[p.type].area, 0), blow = { now: 1 }, over1 = (t, lost) => house ? H.rise(house, lost / (t.area / 1e4), blow.now, all) : lost / (HEAT.sheet.dark * t.area / 1e4);
+  const drivers = (t, share) => { const [idle, work, amp] = HEAT.fr4.driver; return t.strings.reduce((s, r) => s + o.drive.supply * (idle + (work + amp * o.drive.mA / 1000) * share(r.channel)), 0); };
+  const air = share => o.cooling.ambient + (house ? Math.max(...panels.types.map(t => H.rise(house, (drivers(t, share) + t.leds.reduce((s, l) => s + on[l.channel].heat * share(l.channel), 0)) / (t.area / 1e4), blow.now, all, true))) : 0);
   const c = o.cooling, day = k => Math.min(100, peak[k]) / 100, at = share => Math.max(...panels.types.map(t => {
-    const each = t.area / t.leds.length, power = t.leds.reduce((s, l) => s + on[l.channel].watts * share(l.channel), 0), lost = t.strings.length * HEAT.fr4.driver[0] + power * HEAT.fr4.driver[1];
+    const each = t.area / t.leds.length, lost = drivers(t, share);
     return over1(t, lost + t.leds.reduce((s, l) => s + on[l.channel].heat * share(l.channel), 0)) + Math.max(...t.leds.map(l => on[l.channel].heat * share(l.channel))) * (patch(each) - 1 / (HEAT.sheet.dark * each / 1e4));
   }));
   const over = Math.max(...o.channels.map(k => on[k].heat * day(k) * (HEAT.pad.panels + (o.set[k].rth ?? HEAT.led)))), still = (blow.now = 0, c.ambient + at(day));
   const run = share => { let v = 1; for (let i = 0; i < 40; i++) { blow.now = v; v += 0.5 * (H.speed(c.ambient + at(share)) - v); } blow.now = v; return [c.ambient + at(share), v]; };      // the firmware's fan follows the thermometer
-  const [board, fan] = house?.fans.length ? run(day) : [still, 0], [full] = house?.fans.length ? run(() => 1) : [c.ambient + at(() => 1)];
-  return { fan, still, day: panels.list.reduce((s, p) => s + panels.types[p.type].leds.reduce((a, l) => a + on[l.channel].heat * day(l.channel), 0), 0), need: null, board, full, chip: board + over, over };
+  const [board, fan] = house?.fans.length ? run(day) : [still, 0], round = air(day), [full] = house?.fans.length ? run(() => 1) : [c.ambient + at(() => 1)];
+  return { fan, air: round, still, day: panels.list.reduce((s, p) => s + panels.types[p.type].leds.reduce((a, l) => a + on[l.channel].heat * day(l.channel), 0), 0), need: null, board, full, chip: board + over, over };
 }
 
 // Temperatures, °C, with the heat going from chip to pad to aluminium to heatsink to air. need: the heatsink that keeps the

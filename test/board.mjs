@@ -40,7 +40,7 @@ function joined(d, list, name) {
       for (const l of mine) { assert.ok(leds.some(q => q.value === d.set[l.channel].name && Math.abs(q.x - Math.min(...x) - (right - l.x) * 10) < 0.05 && Math.abs(q.y - Math.min(...y) - (back - l.y) * 10) < 0.05), `${name}: an LED of board ${k}`); seen.add(l.i); }
     }
     for (const s of b.strings) { let net = `${s}+`, n = 0; for (;;) { const q = leds.find(l => l.nets[2] === net); if (!q) break; net = q.nets[1]; n++; } assert.equal(net, `${s}-`); assert.ok(n > 0); }
-    assert.equal(b.parts.filter(q => q.kind === 'ldd').length, b.strings.length);
+    assert.equal(b.parts.filter(q => q.kind === 'nldd').length, b.strings.length);
     assert.equal(ribbon.length, many ? 2 : 0); if (many) assert.deepEqual(ribbon[0].nets, ribbon[1].nets);
     if (many) d.channels.forEach((_, i) => assert.equal(ribbon[0].nets[9 + i], `DIM${i + 1}`, 'the same wire on every board'));
     d.channels.forEach((_, i) => assert.ok(b.parts.some(q => q.kind === 'r' && q.nets[1] === `DIM${i + 1}` && q.nets[2] === 'GND' && !q.only), 'dark without a signal'));
@@ -67,7 +67,7 @@ for (const [name, input] of Object.entries(lamps)) {
   }
   if (sheets) joined(d, list, name);
   const main = list.find(b => !b.panel || b.panel.master), at = (kind, l = main) => l.parts.filter(p => p.kind === kind);
-  if (!sheets) assert.equal(at('ldd').length, d.strings.length);
+  if (!sheets) assert.equal(at(tiles ? 'nldd' : 'ldd').length, d.strings.length);
   assert.equal(at('fuse').length, 1);
   const spike = at('smc').find(p => p.value.startsWith('SMCJ')); assert.deepEqual(spike.nets, { 1: 'VIN', 2: 'GND' }, 'the suppressor lets nothing through the right way round');
   assert.ok(parseFloat(spike.value.slice(4)) >= (main.plug ? 24 : d.drive.supply));

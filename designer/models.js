@@ -16,6 +16,7 @@ const SHAPES = {
   jack: [box(-4.5, -4.5, 0, 4.5, 10, 11, C.black), { ...lay(0, 6.5, 9.5, 10.05, 3.2, C.dark) }, lay(0, 6.5, 6, 10.1, 1, C.metal), box(-1, -7.8, 0, 2.4, -4.5, 0.4, C.metal), box(-8, 0.5, 0, -4.5, 5.9, 0.4, C.metal), box(4.5, 0.5, 0, 8, 5.9, 0.4, C.metal)],
   tsr: [box(-4.8, -7.65, 0.6, 4.8, 7.65, 9.3, C.black), ...legs([-5.4, 5.4], row(5, -5.08, 2.54), 1.8, 0.6)],
   ldd: [box(-15.9, -10.15, 1, 15.9, 10.15, 11.4, C.black), ...[...row(5, -13.97, 2.54), ...row(4, 6.35, 2.54)].flatMap(x => [-1, 1].map(s => box(x - 0.3, s > 0 ? 9 : -12.9, 0, x + 0.3, s > 0 ? 12.9 : -9, 0.6, C.metal)))],
+  nldd: [box(-16.05, -10.25, 0, 16.05, 10.25, 12.5, C.black), ...[[-13.97, 0], [-11.43, 0], [11.43, 0], [13.97, 0], [-8.89, 1]].flatMap(([x, one]) => (one ? [-7.62] : [-7.62, 7.62]).map(y => post(x, y, -3.8, 0, 0.3, C.metal)))],
   pico: [...[-8.89, 8.89].map(x => box(x - 1.27, -1.27, 0.2, x + 1.27, 39.37, 8.5, C.black)), box(-10.5, -1.37, 11, 10.5, 49.63, 12, C.green), box(-4, -2.67, 12, 4, 3, 14.6, C.metal), box(-3.5, 18, 12, 3.5, 25, 12.9, C.black), box(-5, 33.6, 12, 5, 43, 14, C.metal), box(-5.5, 5, 12, -2, 9, 13.5, C.white),
     ...[-8.89, 8.89].flatMap(x => row(20, 0, 2.54).map(y => post(x, y, 11.9, 12.05, 0.8, C.gold)))],
   fuse: [box(-4.865, -2.515, 0, 4.865, 2.515, 2.2, C.dark), box(-3.05, -1.35, 2.2, 3.05, 1.35, 3.8, C.white), box(-4.6, -1.6, 1, -2.6, 1.6, 3.3, C.metal), box(2.6, -1.6, 1, 4.6, 1.6, 3.3, C.metal)],
@@ -29,7 +30,7 @@ const SHAPES = {
   fet: [box(-0.65, -1.5, 0.1, 0.65, 1.5, 1.1, C.black), box(-1.25, -1.17, 0, -0.65, -0.73, 0.5, C.metal), box(-1.25, 0.73, 0, -0.65, 1.17, 0.5, C.metal), box(0.65, -0.22, 0, 1.25, 0.22, 0.5, C.metal)],
   pin2: [box(-2.54, -1.27, 0, 2.54, 1.27, 2.54, C.black), ...[-1.27, 1.27].map(x => box(x - 0.32, -0.32, -3, x + 0.32, 0.32, 8.5, C.gold))],
 };
-const NAMES = { sip: 'R-78HB5.0-0.5', fan: 'Fan_header_4', ui: 'Box_header_2x5', fet: 'SOT-23', idc: 'Box_header_2x8', smc: 'D_SMC', d: 'D_SMA', r: 'R_0805', c: 'C_0805', c12: 'C_1206', jack: 'DC_jack', tsr: 'TSR_0.5_SM', ldd: 'LDD-HS', pico: 'Pico_2_W_on_sockets', fuse: 'Fuseholder_NANO2', can: 'CP_8x10.5', ic: 'SO-16', screw: 'Screw_terminal_2', pin2: 'Pin_header_2' };
+const NAMES = { sip: 'R-78HB5.0-0.5', fan: 'Fan_header_4', ui: 'Box_header_2x5', fet: 'SOT-23', idc: 'Box_header_2x8', smc: 'D_SMC', d: 'D_SMA', r: 'R_0805', c: 'C_0805', c12: 'C_1206', jack: 'DC_jack', tsr: 'TSR_0.5_SM', ldd: 'LDD-HS', nldd: 'NLDD-H', pico: 'Pico_2_W_on_sockets', fuse: 'Fuseholder_NANO2', can: 'CP_8x10.5', ic: 'SO-16', screw: 'Screw_terminal_2', pin2: 'Pin_header_2' };
 const lit = p => p.kind === 'led' || p.kind === 'ledt';
 export const modelOf = p => lit(p) ? `LED_3535_${p.mark}` : NAMES[p.kind] || null;
 
