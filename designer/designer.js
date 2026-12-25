@@ -97,7 +97,7 @@ function drawPlan() {
   g.fillText(`${(b.x1 - b.x0).toFixed(0)} cm`, X((b.x0 + b.x1) / 2), Y(b.y0) + 20);
   g.save(); g.translate(X(b.x0) - 14, Y((b.y0 + b.y1) / 2)); g.rotate(-Math.PI / 2); g.fillText(`${(b.y1 - b.y0).toFixed(0)} cm`, 0, 0); g.restore();
   if ($('leds').checked) {
-    if (!d.tile) d.clusters.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), Math.max(9, k * d.lamp.emitter_pitch * 2.4), 0, 7); g.fillStyle = '#f4eddc55'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.stroke(); });
+    if (!d.tile && !d.panels) d.clusters.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), Math.max(9, k * d.lamp.emitter_pitch * 2.4), 0, 7); g.fillStyle = '#f4eddc55'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.stroke(); });
     const r = Math.max(2.2, k * Math.min(0.42, d.lamp.emitter_pitch * 0.45));
     for (const q of d.leds) {
       const e = d.set[q.channel];
@@ -106,6 +106,7 @@ function drawPlan() {
     }
   }
   if ($('leds').checked && d.tile) { g.font = '700 12px system-ui'; g.fillStyle = '#f4eddc'; g.textAlign = 'left'; const t = d.tile; d.clusters.forEach(([x, y], i) => { const w = k * t.half / 10, h = k * t.tall / 10; g.lineWidth = 1.5; g.strokeStyle = '#f4eddc'; g.strokeRect(X(x) - w, Y(y) - h, 2 * w, 2 * h); g.fillText(i + 1, X(x) - w + 4, Y(y) - h + 13); }); }
+  if ($('leds').checked && d.panels) { g.font = '700 12px system-ui'; g.textAlign = 'left'; g.lineWidth = 1.5; g.strokeStyle = g.fillStyle = '#f4eddc'; d.panels.list.forEach((p, i, all) => { g.beginPath(); p.line.forEach(([x, y], k) => k ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); g.stroke(); if (all.length > 1) { const m = E.bounds(p.line); g.fillText(i + 1, X((m.x0 + m.x1) / 2), Y((m.y0 + m.y1) / 2)); } }); }
   if (input.tank?.outline) d.tank.outline.forEach(([x, y]) => { g.fillStyle = '#f4eddc'; g.strokeStyle = '#176f41'; g.lineWidth = 2; g.fillRect(X(x) - 6, Y(y) - 6, 12, 12); g.strokeRect(X(x) - 6, Y(y) - 6, 12, 12); });
   $('depthout').textContent = `${showDepth} cm`;
   const mean = par.reduce((a, b) => a + b, 0) / par.length;
@@ -152,13 +153,14 @@ function drawTank() {
   const mark = o.map(p => P(...p, -d.target.depth)).reduce((a, p) => p[0] > a[0] ? p : a); g.fillStyle = '#2a241b'; g.font = '12px system-ui'; g.fillText(`${d.target.depth} cm`, mark[0] + 6, mark[1] + 4);
   // the lamp: its board and the LEDs, bright as they are now
   const m = Math.min(d.lamp.margin, 5), board = o.map(([x, y]) => [cx + (x - cx) * (1 - m / 60), cy + (y - cy) * (1 - m / 60)]);
-  for (const [x, y] of d.clusters) {
+  const beams = !d.panels ? d.clusters : d.leds.filter((_, i) => i % Math.ceil(d.leds.length / 24) === 0).map(q => [q.x, q.y]);
+  for (const [x, y] of beams) {
     const s = P(x, y, L), r = L * Math.tan(d.lamp.beam / 2 * Math.PI / 180) * 0.5, on = d.channels.some(c => l[c] > 0);
     if (!on) continue;
     const e1 = P(x - r * ca, y + r * sa, 0), e2 = P(x + r * ca, y - r * sa, 0), c = E.rgb(E.spectrumAt(d, 0, l)).map(v => Math.round(v ** 0.27 * 255)), gr = g.createLinearGradient(s[0], s[1], s[0], e1[1]);
     gr.addColorStop(0, `rgba(${c},.38)`); gr.addColorStop(1, `rgba(${c},.02)`); poly([s, e1, e2], gr);
   }
-  poly(board.map(p => P(...p, L)), '#d9d3c4cc', '#6a6050', 1.5);
+  for (const q of d.panels ? d.panels.list.map(p => p.line) : [board]) poly(q.map(p => P(...p, L)), '#d9d3c4cc', '#6a6050', 1.5);
   for (const q of d.leds) { const p = P(q.x, q.y, L), v = l[q.channel] / 100; g.beginPath(); g.arc(p[0], p[1], Math.max(1.6, 0.35 * zoom / p[2]), 0, 7); g.globalAlpha = 0.35 + 0.65 * v; g.fillStyle = d.set[q.channel].colour; g.fill(); g.globalAlpha = 1; }
 }
 
@@ -218,15 +220,17 @@ function drawSpec() {
   hover(f, x => { const i = Math.max(0, Math.min(30, Math.round((x - 400) / 10))); return `${E.NM[i]} nm\nsurface ${(100 * a[i] / most).toFixed(0)} %\nbottom ${(100 * b[i] / most).toFixed(0)} %`; });
 }
 function words() {
-  const w = d.watts.sink, facts = [[d.tile ? 'LEDs in LED boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
-    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`], ['LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
+  const w = d.watts.sink, facts = [[d.panels ? 'LEDs on boards' : d.tile ? 'LEDs in LED boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
+    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ...(d.panels ? [['Heatsink', 'none, open air']] : [['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`]]), [d.panels ? 'Boards at midday' : 'LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => [Object.assign(document.createElement('dt'), { textContent: a }), Object.assign(document.createElement('dd'), { textContent: b })]));
   const n = d.clusters.length, t = d.tile;            // what the whole lamp is made of: the board shown below is one of these
-  $('boardsum').textContent = t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
+  const p = d.panels, mm = q => `${Math.round(q.w * 10)} × ${Math.round(q.h * 10)} mm`;
+  document.querySelectorAll('.sheets').forEach(e => { e.hidden = !p; }); document.querySelectorAll('.clustered').forEach(e => { e.hidden = !!p; });
+  $('boardsum').textContent = p ? p.list.length > 1 ? `${p.list.length} boards over the tank, numbered in "From above" and joined by flat cables: ${p.types.map(q => `${q.boards.length > 1 ? `${q.boards.length} of ` : ''}${mm(q)}`).join(', ')}` : `one board over the tank, ${mm(p.types[0])}` : t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
   const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];
   $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
-  const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
-  $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(d.tile ? s.clusters.join(' → ') : `${s.mA}`)); return tr; }));
+  const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : d.panels ? 'Board' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
+  $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(d.tile || d.panels ? s.clusters.join(' → ') : `${s.mA}`)); return tr; }));
   $('commands').textContent = E.commands(d).join('\n');
 }
 function drawNow() {
@@ -279,7 +283,7 @@ let held = null;
 const plan = $('plan'), spot = e => { const r = plan.getBoundingClientRect(); return [(e.clientX - r.left - map.x) / map.k, (map.y - e.clientY + r.top) / map.k]; };
 const nearest = (list, x, y, px) => { let best = -1, least = px / map.k; list.forEach((q, i) => { const s = Math.hypot(q[0] - x, q[1] - y); if (s < least) { least = s; best = i; } }); return best; };
 plan.onpointerdown = e => {
-  const [x, y] = spot(e), corner = input.tank?.outline ? nearest(input.tank.outline, x, y, 14) : -1, c = nearest(d.clusters, x, y, 18);
+  const [x, y] = spot(e), corner = input.tank?.outline ? nearest(input.tank.outline, x, y, 14) : -1, c = d.panels ? -1 : nearest(d.clusters, x, y, 18);
   if (corner >= 0) held = { corner }; else if (c >= 0 && $('leds').checked) held = { cluster: c }; else return;
   plan.setPointerCapture(e.pointerId); tip.hidden = true;
 };
@@ -300,6 +304,7 @@ plan.onpointermove = e => {
 plan.onpointerup = plan.onpointercancel = () => { held = null; };
 plan.onpointerleave = () => { tip.hidden = true; };
 plan.ondblclick = e => {
+  if (d.panels) return;                                 // the LEDs are spread evenly there: nothing to move by hand
   const [x, y] = spot(e), c = nearest(d.clusters, x, y, 18);
   if (c < 0 && !E.inside(d.tank.outline, x, y)) return;
   const list = d.clusters.map(q => q.map(rnd));
@@ -345,7 +350,7 @@ const fault = m => [[m.unconnected_links, 'connections missing'], [m.clearance, 
 function stale() {
   const busy = worker?.busy, wrong = made?.list.filter(b => fault(b.metrics)).map(b => `${b.title}: ${fault(b.metrics)}`).join('; ');
   document.querySelector('[data-get=board]').disabled = !made;
-  $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile ? 'Make the boards' : 'Make the board';
+  $('again').hidden = !made || busy; $('make').textContent = busy ? 'Stop' : made ? 'Make it new from the design' : d.tile || d.panels?.list.length > 1 ? 'Make the boards' : 'Make the board';
   if (made && !busy) $('boardnow').textContent = made.of !== isFor() ? '△ The design has changed since this was made.' : wrong ? `✕ Not ready: ${wrong}` : '✓ All connected. Not built or tested by anyone yet.';
   $('which').replaceChildren(...(made?.list.length > 1 && !busy ? made.list : []).map((b, i) => { const l = document.createElement('label'), r = Object.assign(document.createElement('input'), { type: 'radio', name: 'which', checked: i === at }); r.onchange = () => { at = i; showBoard(); }; l.append(r, ` ${b.title} `); return l; }));
 }
@@ -390,7 +395,7 @@ async function openBoards(files) {
   if (worker?.busy) worker.stop();
   words2([]);
   const list = [];
-  for (const path of Object.keys(files).filter(f => f.endsWith('.kicad_pcb')).sort()) { const a = await ask({ op: 'view', board: files[path] }); list.push({ title: path.startsWith('leds/') ? 'LED board' : path.startsWith('control/') ? 'Controller' : 'The lamp', path, scene: a.scene, metrics: a.metrics }); }
+  for (const path of Object.keys(files).filter(f => f.endsWith('.kicad_pcb')).sort()) { const a = await ask({ op: 'view', board: files[path] }); list.push({ title: path.startsWith('leds/') ? 'LED board' : path.startsWith('control/') ? 'Controller' : /^board-/.test(path) ? `Board ${path[6].toUpperCase()}` : path.startsWith('board/') ? 'Board' : 'The lamp', path, scene: a.scene, metrics: a.metrics }); }
   made = { files, list, of: isFor() }; at = 0;
   stale(); showBoard();
 }

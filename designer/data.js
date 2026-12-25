@@ -49,4 +49,5 @@ export const DRIVERS = {
 // (test/thermal.mjs works it out); led: from the light-giving chip to the pad, K/W, on the careful side of 3535 parts
 // ("rth" in an emitter of your own); joint: a board's contact to the heatsink with paste, K·cm²/W; sheet: what a
 // square metre of level plate gives to still air, both sides together, W/K, painted or anodised and bare.
-export const HEAT = { pad: { tiles: 15, one: 19 }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110 };
+// fr4: two copper layers of an ordinary board, W/K for a square of it; the spot under an LED, m; a driver's loss, W and share.
+export const HEAT = { pad: { panels: 19, tiles: 15, one: 19 }, fr4: { copper: 0.022, spot: 0.004, driver: [0.3, 0.05] }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110 };

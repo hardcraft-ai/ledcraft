@@ -21,10 +21,11 @@ const SHAPES = {
   fuse: [box(-4.865, -2.515, 0, 4.865, 2.515, 2.2, C.dark), box(-3.05, -1.35, 2.2, 3.05, 1.35, 3.8, C.white), box(-4.6, -1.6, 1, -2.6, 1.6, 3.3, C.metal), box(2.6, -1.6, 1, 4.6, 1.6, 3.3, C.metal)],
   can: [box(-4.15, -4.15, 0, 4.15, 4.15, 1.2, C.black), post(0, 0, 1.2, 10.5, 4, C.metal), box(2.2, -2.6, 10.5, 3, 2.6, 10.52, C.black), box(-5.4, -0.45, 0, -4.15, 0.45, 0.3, C.metal), box(4.15, -0.45, 0, 5.4, 0.45, 0.3, C.metal)],
   ic: [box(-1.95, -4.95, 0.15, 1.95, 4.95, 1.75, C.black), post(-1.3, -4.3, 1.75, 1.77, 0.3, C.grey), ...legs([-2.5, 2.5], row(8, -4.445, 1.27), 1.1, 0.4)],
+  idc: [box(-14.2, -4.5, 0, 14.2, 4.5, 2.5, C.black), box(-14.2, -4.5, 2.5, 14.2, -3.5, 9.2, C.black), box(-14.2, 3.5, 2.5, -2.2, 4.5, 9.2, C.black), box(2.2, 3.5, 2.5, 14.2, 4.5, 9.2, C.black), box(-14.2, -3.5, 2.5, -13.2, 3.5, 9.2, C.black), box(13.2, -3.5, 2.5, 14.2, 3.5, 9.2, C.black), ...row(8, -8.89, 2.54).flatMap(x => [-1.27, 1.27].map(y => box(x - 0.32, y - 0.32, -3, x + 0.32, y + 0.32, 8, C.gold)))],
   screw: [box(-5.08, -5.2, 0, 5.08, 4.6, 7.5, C.green), box(-5.08, -4.2, 7.5, 5.08, 2.6, 10, C.green), ...[-2.54, 2.54].flatMap(x => [post(x, -0.8, 10, 10.05, 1.9, C.metal), box(x - 1.6, -0.15 - 0.8, 10.05, x + 1.6, 0.15 - 0.8, 10.07, C.dark), box(x - 1.5, 4.55, 1.5, x + 1.5, 4.63, 5, C.dark), post(x, 0, -3.2, 0, 0.5, C.metal)])],
   pin2: [box(-2.54, -1.27, 0, 2.54, 1.27, 2.54, C.black), ...[-1.27, 1.27].map(x => box(x - 0.32, -0.32, -3, x + 0.32, 0.32, 8.5, C.gold))],
 };
-const NAMES = { smc: 'D_SMC', d: 'D_SMA', r: 'R_0805', c: 'C_0805', c12: 'C_1206', jack: 'DC_jack', tsr: 'TSR_0.5_SM', ldd: 'LDD-HS', pico: 'Pico_2_W_on_sockets', fuse: 'Fuseholder_NANO2', can: 'CP_8x10.5', ic: 'SO-16', screw: 'Screw_terminal_2', pin2: 'Pin_header_2' };
+const NAMES = { idc: 'Box_header_2x8', smc: 'D_SMC', d: 'D_SMA', r: 'R_0805', c: 'C_0805', c12: 'C_1206', jack: 'DC_jack', tsr: 'TSR_0.5_SM', ldd: 'LDD-HS', pico: 'Pico_2_W_on_sockets', fuse: 'Fuseholder_NANO2', can: 'CP_8x10.5', ic: 'SO-16', screw: 'Screw_terminal_2', pin2: 'Pin_header_2' };
 const lit = p => p.kind === 'led' || p.kind === 'ledt';
 export const modelOf = p => lit(p) ? `LED_3535_${p.mark}` : NAMES[p.kind] || null;
 
