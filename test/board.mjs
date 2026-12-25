@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import * as B from '../designer/board.js';
 import * as E from '../designer/engine.js';
 import * as M from '../designer/models.js';
+import * as H from '../designer/housing.js';
 import * as K from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
 
@@ -94,10 +95,22 @@ for (const [name, input] of Object.entries(lamps)) {
     const led = i => main.parts.find(p => p.ref === `D${i + 1}`), dx = led(0).x + d.leds[0].x * 10, dy = led(0).y + d.leds[0].y * 10;
     d.leds.forEach((l, i) => assert.ok(Math.abs(led(i).x + l.x * 10 - dx) < 0.02 && Math.abs(led(i).y + l.y * 10 - dy) < 0.02, `${name}: D${i + 1} at its place, mirrored`));
   }
+  // the housing: the screws and plugs drawn are where the boards have them, and none is under a fan
+  if (d.house) {
+    const cut = H.drill(d, list), draw = H.drawings(d, cut), n = d.panels.list.reduce((s, _, i) => s + list.find(b => b.places.includes(i + 1)).parts.filter(p => p.kind === 'hole').length, 0);
+    assert.equal(cut.holes.length, n, `${name}: every screw drawn`); assert.equal(draw.shield.circles.length, n);
+    for (const q of cut.holes) { assert.ok(E.inside(d.house.shield, ...q), `${name}: a screw through the shield`); for (const f of d.house.fans) assert.ok(Math.hypot(q[0] - f[0], q[1] - f[1]) > H.FAN.size / 20 + 0.2 || Math.max(Math.abs(q[0] - f[0]), Math.abs(q[1] - f[1])) > H.FAN.size / 20 + 0.2, `${name}: a spacer clear of the fan`); }
+    for (const l of d.leds) for (const q of cut.holes) assert.ok(Math.hypot(l.x - q[0], l.y - q[1]) > 0.4, `${name}: no LED on a screw`);
+    assert.ok(cut.inlets.length >= 1 && cut.inlets.every(q => q.side >= 1 && q.along > 0 && q.along < d.house.sides[q.side - 1].long), `${name}: the lead comes through the frame`);
+    const main = list.find(b => b.parts.some(p => p.kind === 'fan')); assert.ok(main, `${name}: a fan's header`);
+    for (const f of main.parts.filter(p => p.kind === 'fan')) assert.ok([1, 2, 3, 4].every(k => f.nets[k]), `${name}: the header's four pins joined`);
+    assert.ok(main.parts.some(p => p.kind === 'ui' && Object.values(p.nets).filter(Boolean).length >= 9), `${name}: the panel's header`);
+  }
   const files = K.boardFiles(d, list, input, texts);
   if (out) for (const [n, t] of Object.entries(files)) { mkdirSync(dirname(`${out}/${name}/${n}`), { recursive: true }); writeFileSync(`${out}/${name}/${n}`, t); }
   if (['plug', 'plug-one', 'sheet', 'sheets', 'long'].includes(name)) {
-    const all = await K.zip(await K.folder({ name, ...input }, get, files)), back = await K.open('x.zip', all);
+    const kept = await K.folder({ name, ...input }, get, files); if (d.house) for (const f of ['README.md', 'cutlist.csv', 'shopping.csv', 'lid.dxf', 'lid.svg', 'shield.dxf', 'shield.svg']) { const k = Object.keys(kept).find(n => n.endsWith('housing/' + f)); assert.ok(k, `${name}: housing/${f}`); assert.ok(!/NaN|undefined|\[object/.test(typeof kept[k] === 'string' ? kept[k] : new TextDecoder().decode(kept[k])), `${name}: ${f}`); }
+    const all = await K.zip(kept), back = await K.open('x.zip', all);
     assert.deepEqual(back.design, { name, ...input }); assert.deepEqual(back.board, files);
     assert.deepEqual((await K.open('b.zip', await K.zip(Object.fromEntries(Object.entries(files).map(([k, v]) => ['b/' + k, v]))))).board, files, 'the boards alone');
     assert.deepEqual((await K.open('a.kicad_pcb', new TextEncoder().encode(texts[0]))).design, input);

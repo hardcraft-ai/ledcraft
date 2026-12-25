@@ -23,13 +23,13 @@ function update(fresh) {
   if (fresh || showDepth === null) showDepth = d.target.depth;
   showDepth = Math.min(showDepth, d.tank.water);
   history.replaceState(null, '', '#' + pack(input));
-  fill(); draw(); words(); stale();
+  fill(); draw(); words(); stale(); wholeSoon();
   return true;
 }
 function fill() {
   for (const el of form.querySelectorAll('[data-at]')) if (el !== document.activeElement || el.tagName === 'SELECT') {
     const own = get(input, el.dataset.at);
-    el.value = el.dataset.at === 'lamp.clusters' ? (input.positions ? input.positions.length : own ?? '') : get(d, el.dataset.at) ?? '';
+    if (el.type === 'checkbox') el.checked = get(d, el.dataset.at); else el.value = el.dataset.at === 'lamp.clusters' ? (input.positions ? input.positions.length : own ?? '') : get(d, el.dataset.at) ?? '';
   }
   if (input.tank?.outline) { const b = E.bounds(d.tank.outline); form.querySelector('[data-at="tank.width"]').value = Math.round(b.x1 - b.x0); form.querySelector('[data-at="tank.depth_front_back"]').value = Math.round(b.y1 - b.y0); }
   $('shape').value = input.tank?.outline ? 'own' : d.tank.shape;
@@ -221,7 +221,7 @@ function drawSpec() {
 }
 function words() {
   const w = d.watts.sink, facts = [[d.panels ? 'LEDs on boards' : d.tile ? 'LEDs in LED boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
-    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ...(d.panels ? [['Heatsink', 'none, open air']] : [['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`]]), [d.panels ? 'Boards at midday' : 'LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
+    ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ...(d.panels ? [['Heatsink', 'none'], ...(d.house ? [['Housing', `${d.house.frame.name.toLowerCase()}, ${d.house.fans.length ? `${d.house.fans.length} fan${d.house.fans.length > 1 ? 's' : ''} at ${Math.round(100 * w.fan)} %` : 'no fan'}, ${d.house.kg.toFixed(1)} kg`]] : [['Housing', 'none, open air']])] : [['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`]]), [d.panels ? 'Boards at midday' : 'LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => [Object.assign(document.createElement('dt'), { textContent: a }), Object.assign(document.createElement('dd'), { textContent: b })]));
   const n = d.clusters.length, t = d.tile;            // what the whole lamp is made of: the board shown below is one of these
   const p = d.panels, mm = q => `${Math.round(q.w * 10)} × ${Math.round(q.h * 10)} mm`;
@@ -232,12 +232,20 @@ function words() {
   const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : d.panels ? 'Board' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
   $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(d.tile || d.panels ? s.clusters.join(' → ') : `${s.mA}`)); return tr; }));
   $('commands').textContent = E.commands(d).join('\n');
+  const h = d.house, z = h && E.bounds(h.outer); $('housing').hidden = !p; document.querySelectorAll('.housed').forEach(e => { e.hidden = !h; });
+  $('wholewhat').textContent = h ? `${h.frame.name.toLowerCase()} frame, ${h.lid.name.toLowerCase()} lid: ${((z.x1 - z.x0)).toFixed(0)} × ${(z.y1 - z.y0).toFixed(0)} × ${(h.high / 10).toFixed(1)} cm, about ${h.kg.toFixed(0)} kg` : 'bare boards';
 }
 function drawNow() {
   drawPlan(); drawTank();
   if (dayFrame) { dayFrame.now.setAttribute('x1', dayFrame.X(minute)); dayFrame.now.setAttribute('x2', dayFrame.X(minute)); }
-  $('minuteout').textContent = E.clock(minute);
+  $('minuteout').textContent = $('hourout').textContent = E.clock(minute); $('hour').value = minute;
+  whole?.light(levels());
 }
+// The finished lamp in 3D (scene.js): loaded after the rest, and built anew when the design has been still for a moment
+let whole = null, later = 0;
+function wholeSoon() { clearTimeout(later); if (whole) later = setTimeout(() => whole.show(d, levels()), 350); }
+const noWhole = why => { $('whole').hidden = true; $('wholenote').textContent = why; };
+import('./scene.js').then(m => { whole = m.start($('whole'), noWhole); window.ledcraft = { whole }; whole.show(d, levels()); }).catch(e => { console.warn(e); whole = null; noWhole('This browser does not draw in 3D: the finished lamp cannot be shown here. Everything else works.'); });
 function draw() { drawDay(); drawDeep(); drawSpec(); drawNow(); }
 
 // ---- hands on it
@@ -248,7 +256,7 @@ form.addEventListener('input', e => {
   const el = e.target;
   if (el.type === 'number' && el.value !== '' && !Number.isFinite(el.valueAsNumber)) return;
   if (el.dataset.at) {
-    const v = el.type === 'number' ? (el.value === '' ? null : el.valueAsNumber) : el.value;
+    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? null : el.valueAsNumber) : el.value;
     if (el.id === 'preset') { const keep = input.target?.depth; input.target = keep === undefined ? {} : { depth: keep }; delete input.counts; delete input.positions; if (input.lamp) delete input.lamp.beam; }
     if (/^(tank\.(width|depth|back)|lamp\.(clusters|margin))/.test(el.dataset.at)) delete input.positions;
     put(el.dataset.at, v);
@@ -275,7 +283,9 @@ $('mix').addEventListener('focusout', () => setTimeout(fill));
 $('auto').onclick = () => { delete input.counts; delete input.positions; update(); };
 $('depth').oninput = e => { showDepth = +e.target.value; drawPlan(); };
 $('leds').onchange = drawPlan;
-$('minute').oninput = e => { minute = +e.target.value; drawNow(); };
+$('minute').oninput = $('hour').oninput = e => { minute = +e.target.value; drawNow(); };
+$('apart').onclick = e => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Put it together' : 'Take it apart'; whole?.apart(on); };
+$('picture').onclick = async () => { if (whole) save(`${K.slug(d.name)}.png`, await whole.picture(), 'image/png'); };
 document.querySelectorAll('[name=look]').forEach(r => r.onchange = drawTank);
 $('play').onclick = () => { playing = playing ? 0 : performance.now(); $('play').textContent = playing ? '❚❚ Stop' : '▶ Play the day'; if (playing) { const from = minute, t0 = playing, run = t => { if (playing !== t0) return; minute = Math.floor(from + Math.max(0, t - t0) / 1000 * 72) % 1440; $('minute').value = minute; drawNow(); requestAnimationFrame(run); }; requestAnimationFrame(run); } };
 

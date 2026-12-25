@@ -5,6 +5,7 @@
 //   node tools/ledcraft.mjs show DESIGN.json            what the design gives, as text; --json: as data
 //   node tools/ledcraft.mjs files DESIGN.json DIR       leds.csv, strings.csv, lamp.txt, summary.json into DIR
 //   node tools/ledcraft.mjs board DESIGN.json DIR       the circuit board as KiCad files, placed and routed
+//   node tools/ledcraft.mjs housing DESIGN.json DIR     the frame, lid and shield: steps, cutting list, shopping list, drawings
 //   node tools/ledcraft.mjs pack DESIGN.json FILE.zip   everything in one file: design, board, settings, skills, tools
 //   node tools/ledcraft.mjs link DESIGN.json            the design page with this design in it
 //   DESIGN.json may also be a ZIP or a KiCad board the page or this tool made: the design is taken out of it.
@@ -14,7 +15,7 @@ import { basename, dirname, join } from 'node:path';
 import { DRIVERS, EMITTERS, PRESETS } from '../designer/data.js';
 import { boards, pcb, project } from '../designer/board.js';
 import * as E from '../designer/engine.js';
-import { boardFiles, boardName, folder, open, slug, stringsCsv, zip } from '../designer/pack.js';
+import { boardFiles, boardName, folder, housingFiles, open, slug, stringsCsv, zip } from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
 
 const PAGE = 'https://ledcraft.hardcraft.ai/';
@@ -30,6 +31,7 @@ function summary(d) {
     clusters: d.clusters.map((q, i) => ({ cluster: i + 1, x_cm: r(q[0], 1), y_cm: r(q[1], 1), leds: d.holds[i] })),
     strings: d.strings.map(s => ({ ...s, volts: r(s.volts, 1) })),
     par: { target: { depth: d.target.depth, mean: r(d.target_field.mean), min: r(d.target_field.min), max: r(d.target_field.max) }, bottom: { depth: d.tank.water, mean: r(d.floor.mean), min: r(d.floor.min), max: r(d.floor.max) }, near_surface_max: r(d.top.max) },
+    housing: d.house ? { ...d.housing, sides_mm: d.house.sides.map(s => s.long), fans: d.house.fans.length, fan_percent: r(100 * d.watts.sink.fan), kg: r(d.house.kg, 1) } : null,
     dli: r(d.dli, 1), watts: { midday: r(d.watts.day), all_full: r(d.watts.full), heat: r(d.watts.heat), supply_at_least: d.watts.supply },
     cooling: { ...d.cooling, sink_at_most_K_per_W: d.panels ? null : r(d.watts.sink.need, 2), board_midday_C: r(d.watts.sink.board), board_all_full_C: r(d.watts.sink.full), hottest_chip_C: r(d.watts.sink.chip), ...(d.panels ? {} : { sheet_dark_cm2: r(d.watts.sink.dark), sheet_bare_cm2: r(d.watts.sink.bare) }) }, notes: d.notes,
   };
@@ -47,11 +49,14 @@ function text(d) {
 try {
   if (what === 'presets') {
     console.log(JSON.stringify({ presets: PRESETS, emitters: EMITTERS, drivers: DRIVERS, shapes: E.SHAPES, defaults: E.DEFAULTS }, null, 2));
-  } else if (['show', 'files', 'board', 'pack', 'link'].includes(what) && file && (!['files', 'board', 'pack'].includes(what) || dir)) {
+  } else if (['show', 'files', 'board', 'housing', 'pack', 'link'].includes(what) && file && (!['files', 'board', 'housing', 'pack'].includes(what) || dir)) {
     const had = await open(basename(file), readFileSync(file)), input = had.design, d = E.design(input);
     if (what === 'link') console.log(`${PAGE}#${Buffer.from(JSON.stringify(input)).toString('base64url')}`);
     else if (what === 'show') console.log(dir === '--json' ? JSON.stringify(summary(d), null, 2) : text(d));
-    else if (what === 'board' || what === 'pack') {
+    else if (what === 'housing') {
+      if (!d.house) throw Error('This design has no housing: "housing": { "frame": "oak" }, and boards over the tank.');
+      mkdirSync(dir, { recursive: true }); const files = housingFiles(d, had.board); for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), t); console.log(`${dir}: ${Object.keys(files).join(', ')}`);
+    } else if (what === 'board' || what === 'pack') {
       let files = what === 'pack' ? had.board : null;             // a board that came with the design goes along as it is
       if (!files) {
         const list = boards(d), route = await engine(readFileSync(here('designer/pcbcraft.wasm'))), texts = [];
@@ -77,7 +82,7 @@ try {
     }
     if (d.notes.some(n => n.level === 'bad')) process.exitCode = 2;
   } else {
-    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | board DESIGN.json DIR | pack DESIGN.json FILE.zip | link DESIGN.json | presets');
+    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | board DESIGN.json DIR | housing DESIGN.json DIR | pack DESIGN.json FILE.zip | link DESIGN.json | presets');
     process.exitCode = 1;
   }
 } catch (e) {

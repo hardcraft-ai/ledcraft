@@ -83,6 +83,23 @@ int main(void) {
     NEAR("NTC 60 °C", lamp_ntc((uint32_t)(65536 * 0.2485 / 1.2485), 3950), 600, 3);   // exp(3950 (1/333.15 - 1/298.15))
     NEAR("NTC open", lamp_ntc(65535, 3950), LAMP_NO_SENSOR, 0);
     NEAR("NTC shorted", lamp_ntc(0, 3950), LAMP_NO_SENSOR, 0);
+
+    lamp_config_t f;
+    lamp_defaults(&f);
+    NEAR("no fan", lamp_fan(&f, 900, 0), 0, 0);
+    f.fans = 1;
+    NEAR("cool, the fan rests", lamp_fan(&f, 379, 0), 0, 0);
+    NEAR("it starts", lamp_fan(&f, 380, 0), 2500, 0);
+    NEAR("runs on a little cooler", lamp_fan(&f, 355, 2500), 2500, 0);
+    NEAR("and stops", lamp_fan(&f, 349, 2500), 0, 0);
+    NEAR("half way", lamp_fan(&f, 450, 2500), 6250, 1);
+    NEAR("full", lamp_fan(&f, 520, 0), LAMP_FULL, 0);
+    NEAR("no thermometer, full", lamp_fan(&f, LAMP_NO_SENSOR, 0), LAMP_FULL, 0);
+    NEAR("a stuck fan dims earlier", lamp_heat(&f, lamp_felt(575, true)), lamp_heat(&f, 675), 0);
+    NEAR("a turning one does not", lamp_heat(&f, lamp_felt(575, false)), LAMP_FULL, 0);
+    NEAR("no thermometer stays so", lamp_felt(LAMP_NO_SENSOR, true), LAMP_NO_SENSOR, 0);
+    f.fan_from = 600;
+    NEAR("start above full is refused", lamp_check(&f) != NULL, 1, 0);
     puts(failed ? "FAILED" : "ok");
     return failed != 0;
 }

@@ -26,7 +26,7 @@ const run = async code => { const r = (await send('Runtime.evaluate', { expressi
 const rest = ms => new Promise(r => setTimeout(r, ms));
 const mouse = (type, x, y, n = 1) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: n });
 const design = () => run('JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))))');
-const set = (sel, v) => run(`{ const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }`).then(() => rest(400));
+const set = (sel, v) => run(`{ const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); }`).then(() => rest(400)).then(() => run('new Promise(r => setTimeout(r, 150))'));      // the page's own clock: a slow drawing holds both up
 const fact = n => run(`document.querySelectorAll('#facts dd')[${n}].textContent`);
 
 try {
@@ -34,6 +34,7 @@ try {
   // as iOS 27 does it: a message's source is another object than the window it came from
   await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(MessageEvent.prototype, "source", { get: () => ({}) })' });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/designer/` }); await rest(1500);
+  for (let i = 0; i < 300 && !(await run('!!window.ledcraft?.whole?.world || document.getElementById("whole")?.hidden')); i++) await rest(200);
   const before = await fact(0);
   assert.match(before, /^\d+ in \d+$/);
   await set('#preset', 'planted-high');
@@ -46,12 +47,25 @@ try {
   await set('[data-at="tank.water"]', '50');
   assert.equal(await run('document.getElementById("error").textContent'), '');
   assert.match(await run('document.getElementById("boardsum").textContent'), /^\d+ boards? over the tank/);
+  // the finished lamp on the tank, and its housing
+  const whole = 'window.ledcraft.whole', world = `${whole}?.world`;
+  for (let i = 0; i < 150 && !(await run(`!!${world}`)); i++) await rest(200);
+  assert.ok(await run(`!!${world}`), `the picture of the lamp: ${await run('document.getElementById("wholenote").textContent')} ${wrong}`);
+  assert.ok(await run(`${world}.life.group.children.length > 10 && ${world}.d.house && ${world}.spin.length === 1`), 'life in the tank, a fan in the lamp');
+  await run('document.getElementById("apart").click()'); await run('document.getElementById("apart").click()');
+  assert.ok(await run(`${whole}.picture().then(b => b.type === 'image/png' && b.size > 20000)`), 'a picture to keep');
+  await set('[data-at="housing.frame"]', 'aluminium'); assert.equal((await design()).housing.frame, 'aluminium');
+  await run('document.querySelector(\'[data-at="housing.fan"]\').click()'); await rest(400); assert.equal((await design()).housing.fan, false);
+  await set('[data-at="housing.frame"]', 'none'); for (let i = 0; i < 50 && await run(`!!${world}.d.house`); i++) await rest(200);
+  assert.equal(await run(`${world}.d.house`), null, 'bare boards');
+  await run('document.querySelector(\'[data-at="housing.fan"]\').disabled || document.querySelector(\'[data-at="housing.fan"]\').click()'); await set('[data-at="housing.frame"]', 'oak');
   await set('[data-at="board.width"]', '300'); assert.equal((await design()).board.width, 300); assert.match(await run('document.getElementById("boardsum").textContent'), /^[4-9] boards/, 'smaller boards, more of them');
   await set('[data-at="board.build"]', 'tiles'); assert.equal((await design()).board.build, 'tiles');
   await set('[data-at="lamp.clusters"]', '8');
   assert.match(await fact(0), / in 8$/);
 
   // a lamp of 4 by 2 clusters on 100 by 50 cm: the plan's scale as the page works it out
+  await run('document.getElementById("plan").scrollIntoView({ block: "center" })'); await rest(200);
   const box = await run('(() => { const r = document.getElementById("plan").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()');
   const k = Math.min((box[2] - 68) / 100, (box[3] - 68) / 50), at = (x, y) => [box[0] + (box[2] - 100 * k) / 2 + k * x, box[1] + box[3] - (box[3] - 50 * k) / 2 - k * y];
   const [x0, y0] = at(12.5, 12.5), [x1, y1] = at(20, 20);

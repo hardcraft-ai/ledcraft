@@ -25,7 +25,9 @@ Two or three questions at a time, in the user's own words, and take what they al
 5. **What light have they had until now?** It decides the slow start.
 6. **Is there a power supply already?** An old laptop's (19 V, 65 to 90 W) runs a small lamp: `"supply": 19`, the lowest voltage it will get.
 
-7. **What will the lamp hang in?** Open air, or a closed hood that gets warm: `"cooling": { "ambient": 35 }`.
+7. **What should it look like?** By default a frame of oak with a grey aluminium lid, one quiet fan, on legs that stand on the glass:
+   `"housing": { "frame": "oak", "lid": "aluminium", "hang": "legs", "fan": true, "rim": 3 }`. Else `"aluminium"` frame, `"plywood"` lid, `"wires"` from the ceiling;
+   `rim` is the glass above the water in cm. `"frame": "none"`: bare boards, for a hood they have. A closed hood gets warm: `"cooling": { "ambient": 35 }`.
 
 Take defaults for the rest and say which you took.
 
@@ -44,7 +46,7 @@ Only what differs from the defaults (`node tools/ledcraft.mjs presets` lists eve
 ```
 
 Presets: `reef-sps`, `reef-lps`, `reef-soft`, `planted-high`, `planted-low`, `fish-only`. Shapes: `rect`, `trapezoid` (`width` in front, `back`), `corner`,
-`bow`, `round`, `ell`; any other as `"outline": [[x, y], …]` in cm. No cover glass: `"cover": 1`. Brown water from wood: `"tint": 1` or more.
+`bow`, `round`, `ell`; any other as `"outline": [[x, y], …]` in cm. `"cover"` is what the sheets between LEDs and water let through: 0.92 for the housing's shield (default), 0.85 with a cover glass too, 1 for bare boards over open water. Brown water from wood: `"tint": 1` or more.
 
 ## 3. Run it, read the notes, mend
 
@@ -62,7 +64,7 @@ Lines with `WRONG` must go. Lines with `look` are for you to weigh, and to tell 
 | Colours do not mix | fewer, fuller clusters closer together, or higher |
 | Driver has no moonlight | `"driver": "deep"` or `"pwm"` |
 | LEDs added so that all LED boards are alike | `counts` that divide by the number of boards, or leave `counts` out |
-| Boards over the tank too warm | less `mA` and more LEDs, a smaller `lamp.margin` (larger boards), cooler or moving air |
+| Boards over the tank too warm | the fan on (`housing.fan`), an aluminium lid, less `mA` and more LEDs, a smaller `lamp.margin` (larger boards), cooler or moving air |
 | Very many drivers | larger `board.width` and `board.height`, fewer colours, or `"board": { "build": "tiles" }` |
 | LED boards too warm, or no heatsink is enough | a better heatsink (a smaller `cooling.sink`), more clusters, less `mA` |
 | Too many LEDs for the purse | more `mA` (heat, shorter life), narrower `beam`, or a smaller `target.par` said aloud |
@@ -75,7 +77,8 @@ a small table rather than describing them.
 
 ## 4. Show it
 
-Give the user the link from `link`: the design is inside the address and is not sent to any server. Tell them what to try: turn the tank, slide
+The page opens with a picture of the finished lamp on the tank, animals and plants included. They are the program's own, for the feel of it: do not
+promise that these species fit the tank. Give the user the link from `link`: the design is inside the address and is not sent to any server. Tell them what to try: turn the tank, slide
 the depth, drag the clusters over the corals, play the day. When they have changed it, they give you back the link, the design file, the ZIP or the
 KiCad board: the tool reads each of them. The part after `#` is the design as base64url JSON.
 

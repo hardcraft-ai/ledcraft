@@ -19,7 +19,7 @@ correct one figure without guessing why it is there.
   have edges and rings: use the maker's curve, or measure, before a large order.
 - The surface is flat and the refractive index 1.34 for all water. Reflection by Fresnel's formulas. Ripples move light
   about but do not change the mean much.
-- `optics` 0.88: what passes a lens. `cover` 0.92: what passes one clean cover glass; use 1 without. Typical values;
+- `optics` 0.88: what passes a lens. `cover` 0.92: what passes one clean sheet between LEDs and water: the housing's shield, or a cover glass under bare boards. Use 0.85 for both, 1 for neither. Typical values;
   salt on the glass takes more.
 - Glass walls send much of the light that hits them back into the tank. That is **left out**: near the walls the real
   figure should be higher than the page says.
@@ -80,10 +80,28 @@ All of it is worked out, nothing measured. From the light-giving chip outwards:
 | Heatsink to air | what the page asks for, or `cooling.sink` | |
 | A level aluminium sheet | 15 W/K for a square metre painted or anodised dark, 6 bare | textbook formulas for a level plate 30 cm wide in still air, 27 °C above it, both sides together: about 6 by air, and 13 by radiation if dark (1 if bare); less a fifth, as no room is ideal |
 
+### In the housing
+
+Boards in a frame with a lid and a shield give their heat up by radiation to the lid, by air to the room the fan brings, and a
+little through the shield. `rise()` in `designer/housing.js` solves the balance; the figures are in `HEAT.house` in `designer/data.js`:
+
+| Step | Figure, W/m²K | From |
+|---|---|---|
+| Air above the boards, no fan | 2 | textbook, warm face up in a closed space 40 mm high, with parts in the way |
+| Air above the boards, fan at full speed | 1.9 divided by the side in metres of the square that one fan cools, at most 10; falls with the root of the speed | **our estimate** for a jet that spreads along the board |
+| Radiation to a painted or anodised lid; to a wooden or dark face | 5; 5.8 | black-body radiation at 45 °C, less what the surfaces reflect |
+| Lid's outer face; shield's lower face | 9; 8 | still room air and radiation |
+| Air the fan moves | 25 m³/h of the 55 that an 80 mm fan gives in the open | **our estimate**: guard, dust filter and the 8 mm gap round the shield hold it back |
+
+- For the default lamp, 100 × 50 cm over a reef, that makes 49 °C under the LEDs at midday, 52 °C if the fan stops and 45 °C for bare boards.
+- The fan starts at 38 °C and is at full speed at 52 °C. **It is not needed to keep an ordinary lamp alive**; it keeps the LEDs cooler, which
+  they repay in years, and keeps damp and salt out because it blows room air in.
+- The page works with the heat of midday; the lid is taken as painted or anodised. Bare aluminium radiates hardly at all: several degrees more.
+
+### Good to know
+
 - The heatsink is sized for **midday**, not for every LED full: the firmware dims a lamp that gets hot. The tool tells both temperatures.
 - The defaults: 28 °C of air, 55 °C at the LED boards. Under a closed hood the air is warmer: measure and set it.
-- LEDs on ordinary FR-4 were left out: a via of 0.3 mm through 1.6 mm has about 170 K/W, so each LED would need a dozen or more covered vias
-  and an insulating sheet under the board. One layer on aluminium costs little more.
 
 ## Checking a built lamp
 

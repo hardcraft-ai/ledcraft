@@ -3,6 +3,7 @@
 // they use. Read from a ZIP, a KiCad board of ours, or a design file.
 import * as B from './board.js';
 import * as E from './engine.js';
+import * as H from './housing.js';
 import { CABLE } from './panels.js';
 
 // ---- ZIP, as much of it as this needs
@@ -56,9 +57,10 @@ function project(d, b, input, routed) {
   if (sheet && b.parts.some(p => p.only)) steps.push(`The same board serves in more than one place, so not every part goes on every one: \`parts.csv\` says which are for the board with the controller (board ${d.panels.master + 1}) or for those with supply wires (${d.panels.groups.map(g => g.feed + 1).join(', ')}) only.`);
   if (leds) steps.push(`${sheet ? 'The LEDs look' : 'The parts look'} down into the water: ${b.copper === 1 ? 'each board' : 'the board'} is the mirror image of the plan from above. "BACK OF THE TANK" is printed on the edge that goes there.`);
   if (drivers && (!sheet || b.panel.master)) steps.push('The aerial of the Pico stands out over the edge. Leave metal away from it, the heatsink too.');
-  if (sheet) steps.push(`No heatsink: the boards cool in the air on both sides. Hang ${many ? 'each' : 'it'} by its M3 holes, from two rails for example${many ? ': the cables carry no weight' : ''}. Leave room above and below, and keep splashes off with a clear cover on the water's side.${many ? ' Join them as `wiring.md` beside this folder says.' : ''}`);
+  if (sheet && d.house) steps.push(`No heatsink. ${many ? 'Every board hangs' : 'The board hangs'} by its M3 holes from the lid of the housing: \`housing/\` in the package has the drawings and the steps.${many ? ' Join the boards as `wiring.md` beside this folder says.' : ''} J63 is for a control panel later: leave it out if you like.`);
+  else if (sheet) steps.push(`No heatsink: the boards cool in the air on both sides. Hang ${many ? 'each' : 'it'} by its M3 holes, from two rails for example${many ? ': the cables carry no weight' : ''}. Leave room above and below, and keep splashes off with a clear cover on the water's side.${many ? ' Join them as `wiring.md` beside this folder says.' : ''}`);
   if (b.copper === 1) steps.push('Screw them to the heatsink with heat paste, M3. Wire them as `wiring.md` beside this folder says.');
-  const supply = b.plug ? `Supply: ${d.drive.supply} to ${B.JACK.most} V DC, either way round, in one of two plugs (5.5 × 2.1 or 5.5 × 2.5 mm); a plug in J1 cuts J2 off. ${b.amps.toFixed(1)} A with all LEDs full at ${d.drive.supply} V: the supply must give that. An old laptop's supply will do if it does.` : `Supply: ${d.drive.supply} V to J1, ${b.amps.toFixed(1)} A with all LEDs full; 5 V, 0.5 A to J2 for the controller. Mind + and −.`;
+  const supply = b.plug ? `Supply: ${d.drive.supply} to ${B.JACK.most} V DC, either way round, in one of two plugs (5.5 × 2.1 or 5.5 × 2.5 mm); a plug in J1 cuts J2 off. ${b.amps.toFixed(1)} A with all LEDs full at ${d.drive.supply} V: the supply must give that. An old laptop's supply will do if it does.` : `Supply: ${d.drive.supply} V to J1, ${b.amps.toFixed(1)} A with all LEDs full. ${b.parts.some(p => p.ref === 'J2') ? '5 V, 0.5 A to J2 for the controller. ' : 'U100 makes the controller\'s 5 V from it: no second supply. '}Mind + and −.${b.blows ? ` Fan${b.blows > 1 ? 's' : ''} to ${b.blows > 1 ? 'J61 and J62' : 'J61'}: 5 V, 4 pins, ${H.FAN.amps} A at most each.` : ''}`;
   const guard = sheet && !b.panel.feed ? 'This board gets its supply through the flat cable.' : `F1 is a ${b.rating} A fuse for a short on the board or in the wiring. D6 takes short spikes and C3 the ringing when a live plug goes in${b.plug ? '' : `; with + and − swapped at J1 D6 conducts and blows F1`}. Neither is a cure for a supply of too high a voltage.`;
   return { [`${n}.kicad_pcb`]: routed, [`${n}.kicad_pro`]: B.project(b, n), [`${n}.kicad_sch`]: B.schematic(d, b, n), ...B.libraries(d, b, n), 'pcbcraft-notes.md': notes(n, b, d), 'parts.csv': B.bom(d, b), 'README.md': `# ${b.id === 'leds' ? `The LED board of ${d.name}, ${b.pieces} alike` : sheet && b.id ? `${b.title} of ${d.name}${b.pieces > 1 ? `, ${b.pieces} alike` : ''}` : b.id ? `The controller board of ${d.name}` : `The board of ${n}`}
 
@@ -148,19 +150,81 @@ ${[...(b.copper === 1 ? [['decision', '', 'One copper layer on aluminium: no via
   ['warning', '', `Rev A has not been built or tested.${b.id === 'control' ? '' : ' The LED pads are the common 3535 size: check polarity and size against the chosen LED.'}`]]
   .map(([kind, at, t], i) => `- **N${i + 1}** \`${kind}\`${at ? ' ' + at : ''} ledcraft: ${t}`).join('\n')}
 `;
+const csvOf = rows => rows.map(r => r.map(v => /[",]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n') + '\n';
+// The screw holes of boards that were made, moved by hand perhaps, in place of the planned ones
+function asMade(d, list, files) {
+  return list.map(b => {
+    const text = files?.[(b.id ? b.id + '/' : '') + boardName(d, b) + '.kicad_pcb']; if (!text) return b;
+    const at = [...text.matchAll(/\(footprint\s+"ledcraft:M3_hole"[\s\S]*?\n?\s*\(at\s+(-?[\d.]+)\s+(-?[\d.]+)/g)].map((m, i) => ({ kind: 'hole', ref: `H${i + 1}`, x: +m[1], y: +m[2] }));
+    return at.length ? { ...b, parts: [...b.parts.filter(p => p.kind !== 'hole'), ...at] } : b;
+  });
+}
+// What it takes to build the lamp round its boards
+export function housingFiles(d, made) {
+  const drilled = H.drill(d, asMade(d, B.boards(d), made)), draw = H.drawings(d, drilled), h = d.house, cuts = H.cutting(d), buy = H.shopping(d, drilled.holes.length), oak = h.frame.kind === 'oak', many = d.panels.list.length > 1, f = h.fans.length, plug = d.drive.supply <= B.JACK.most;
+  const steps = [
+    `**Saw the frame** (tables above) and dry fit it: the outer size is ${Math.round((E.bounds(h.outer).x1 - E.bounds(h.outer).x0) * 10)} × ${Math.round((E.bounds(h.outer).y1 - E.bounds(h.outer).y0) * 10)} mm. Side 1 starts at the corner named first in the table of sides, and the sides follow round.`,
+    ...drilled.inlets.map(q => `**Supply lead:** a ${plug ? '16 mm hole for the plug' : 'hole of 8 mm with a gland'} for ${q.ref} through side ${q.side}, ${Math.round(q.along)} mm from that side's first end and ${q.down} mm below the lid.${plug && q.ref === 'J2' ? ' Bore only the one your plug fits.' : ''}`),
+    oak ? '**Glue the corners** with waterproof glue, clamp them square. Then oil or varnish every face, the sawn ends twice: the air over a tank is wet, over a marine tank salty.' : '**Join the corners** with angle pieces and epoxy. Then paint or anodise.',
+    `**Have the lid and the shield cut** from \`lid.dxf\` and \`shield.dxf\` (any laser cutter), or print the SVG files at 100 %, tape them on and drill. Both show the lamp from above.${h.lid.kind === 'aluminium' ? ' Anodise or paint the lid on both sides, dark inside: it takes heat from the boards by radiation.' : ' Varnish both sides and the edges.'}`,
+    ...(f ? [`**Fan${f > 1 ? 's' : ''}** under the lid, blowing **down**, the guard and the dust filter on top. Dry room air comes in and the damp air stays out.`] : []),
+    `**Boards:** ${many ? 'each' : 'the board'} on 40 mm spacers under the lid, parts up, LEDs down, "BACK OF THE TANK" to the back. ${many ? 'Join the flat cables. ' : ''}${f ? `Fan lead${f > 1 ? 's to J61 and J62' : ' to J61'}. ` : ''}Bring the supply lead to ${plug ? 'J1 or J2' : 'J1, + and − as printed'}.`,
+    '**Try it now**, before it closes: `lamp.txt` to the controller, then `++lamp`. The temperature must read right' + (f ? ' and the fan turn (`rpm`) when you warm the thermometer.' : '.'),
+    'Screw the 15 mm spacers through the boards, the **shield** under them, and the lid to the frame.',
+    h.legs ? `**Legs** on the outside at the marks of the table: 60 mm on the frame. The feet rest on the glass${h.rest < 5 ? '. **The lamp hangs too low for legs: see the note on the page**' : `, ${Math.round(h.rest)} mm below the frame`}.` : `**Wires** from the four eyes to the ceiling. The LEDs hang ${d.lamp.height} cm above the water. The lamp weighs about ${h.kg.toFixed(0)} kg: fix it to a beam.`,
+    'Measure the temperature under the LEDs after two hours at midday light, and tell us: these figures are calculated.',
+  ];
+  const mid = E.bounds(h.outer), row = r => `| ${r.join(' | ')} |`;
+  return {
+    'README.md': `# The housing of ${d.name}
+
+**Calculated, not built by anyone yet.** About ${h.kg.toFixed(1)} kg with the boards. ${E.warmth(d)[0]}.
+
+From the top: lid ${h.lid.thick} mm, ${H.STACK.air} mm of room for the parts${f ? ' and the fan' : ''}, the boards, ${H.STACK.light} mm of room for the LEDs, shield ${H.STACK.shield} mm. The frame is ${h.frame.high} mm high.${f ? ' The fan blows room air in through the lid; it leaves round the shield\'s edge.' : ' Warm air leaves round the shield\'s edge.'}
+
+## Saw and cut
+
+| What | Pieces | Size | |
+|---|---|---|---|
+${cuts.map(c => row([c.what, c.count, c.size, c.note])).join('\n')}
+
+Angles are from a square cut; a minus means the cut leans the other way, for a corner that points inwards.
+
+| Side | From, cm from the left and the front | To | ${h.legs ? 'Leg' : 'Wire'}, mm from its first end |
+|---|---|---|---|
+${h.sides.map((s, i) => row([i + 1, ...[s.from, s.to].map(q => `${(q[0] - mid.x0).toFixed(1)}, ${(q[1] - mid.y0).toFixed(1)}`), h.held.filter(q => q.side === i).map(q => Math.round(q.along * 10)).join(', ') || '–'])).join('\n')}
+
+## Buy
+
+| Pieces | What | For |
+|---|---|---|
+${buy.map(row).join('\n')}
+
+The parts on the boards are in the \`parts.csv\` of each board.
+
+## Build
+
+${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}
+`,
+    'cutlist.csv': csvOf([['what', 'pieces', 'size', 'note'], ...cuts.map(c => [c.what, c.count, c.size, c.note])]), 'shopping.csv': csvOf([['pieces', 'what', 'for'], ...buy.map(r => [r[0], r[1].replaceAll('**', ''), r[2]])]),
+    ...Object.fromEntries(Object.entries(draw).flatMap(([k, g]) => [[`${k}.dxf`, H.dxf(g)], [`${k}.svg`, H.svg(g, `${d.name}, ${k}`)]])),
+  };
+}
 const SITE = 'https://github.com/hardcraft-ai/ledcraft/blob/main/', PAGE = 'https://ledcraft.hardcraft.ai/';
 export const CARRY = ['skill/ledcraft/SKILL.md', 'skill/ledcraft-build/SKILL.md', 'docs/basis.md', 'docs/wiring.md', 'hw/README.md', 'tools/ledcraft.mjs', 'package.json', 'LICENSE', 'NOTICE',
-  ...['data.js', 'engine.js', 'panels.js', 'board.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
+  ...['data.js', 'engine.js', 'panels.js', 'board.js', 'housing.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
 // `get` gives a file of this repository as bytes. Skills go where Claude Code finds them; what is not carried is linked.
 export async function folder(input, get, board) {
   const d = E.design(input), n = slug(d.name), out = {};
-  for (const path of CARRY) {
-    let what = await get(path);
+  const got = await Promise.all(CARRY.map(async p => get(p)));       // all at once: one by one each would wait for a slow device's next picture
+  for (const [i, path] of CARRY.entries()) {
+    let what = got[i];
     if (path.startsWith('skill/')) what = new TextDecoder().decode(what).replace(/\]\(\.\.\/\.\.\/(?!\.\.)([^)#]+)/g, (m, to) => CARRY.includes(to) ? `](../../../${to}` : `](${SITE}${to}`);
     out[path.startsWith('skill/') ? '.claude/skills/' + path.slice(6) : path] = what;
   }
   Object.assign(out, { 'lamp.json': designFile(input), 'lamp.txt': E.commands(d).join('\n') + '\n', 'leds.csv': E.csv(d), 'strings.csv': stringsCsv(d) });
   for (const [k, v] of Object.entries(board || {})) out['kicad/' + k] = v;
+  if (d.house) for (const [k, v] of Object.entries(housingFiles(d, board))) out['housing/' + k] = v;
   out['.gitignore'] = '*.kicad_prl\n*-backups/\nfp-info-cache\n~*.lck\n_autosave-*\n';
   out['README.md'] = `# ${n}
 
@@ -170,7 +234,7 @@ An aquarium lamp designed with [LedCraft](${PAGE}). Calculated, not built or mea
 |---|---|
 | \`lamp.json\` | the design: everything else is made from it |
 | \`kicad/\` | ${!board ? 'not made yet: "Make the board" on the page, or the command below' : d.panels?.list.length > 1 ? 'the circuit boards, a KiCad project for each kind; how they are joined: `wiring.md`' : d.tile ? 'the circuit boards, a KiCad project each: `leds/`, `control/`; how they are wired: `wiring.md`' : 'the circuit board: a KiCad project'} |
-| \`lamp.txt\` | the settings for the controller |
+${d.house ? '| `housing/` | how to build the lamp round the boards: steps, what to saw, what to buy, the lid and the shield as drawings for a laser cutter |\n' : ''}| \`lamp.txt\` | the settings for the controller |
 | \`leds.csv\`, \`strings.csv\` | every LED's place, seen from above, and the strings |
 | \`.claude/skills/\` | skills for an AI assistant: \`ledcraft\` designs, \`ledcraft-build\` builds |
 

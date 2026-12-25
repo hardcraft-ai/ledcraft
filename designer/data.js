@@ -50,4 +50,7 @@ export const DRIVERS = {
 // ("rth" in an emitter of your own); joint: a board's contact to the heatsink with paste, K·cm²/W; sheet: what a
 // square metre of level plate gives to still air, both sides together, W/K, painted or anodised and bare.
 // fr4: two copper layers of an ordinary board, W/K for a square of it; the spot under an LED, m; a driver's loss, W and share.
-export const HEAT = { pad: { panels: 19, tiles: 15, one: 19 }, fr4: { copper: 0.022, spot: 0.004, driver: [0.3, 0.05] }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110 };
+export const HEAT = { pad: { panels: 19, tiles: 15, one: 19 }, fr4: { copper: 0.022, spot: 0.004, driver: [0.3, 0.05] }, led: 9, joint: 2, sheet: { dark: 15, bare: 6 }, chip: 110,
+  // in the housing, W/m²K: air above the boards, still, and blown by a fan in the middle of a square (that figure over the square's side in m); radiation to a dark or wooden face and to anodised or painted
+  // metal; still air over the shield; the lid's and the shield's outer faces. W/mK of the lid's stuff; J/m³K of air
+  house: { still: 2, blown: 1.9, radiant: 5.8, metal: 5, pocket: 1.6, outside: 9, under: 8, aluminium: 160, plywood: 0.13, air: 1150 } };

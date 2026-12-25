@@ -5,6 +5,7 @@ import { PRESETS } from '../designer/data.js';
 import { EMITTERS } from '../designer/data.js';
 import * as E from '../designer/engine.js';
 import * as P from '../designer/panels.js';
+import * as H from '../designer/housing.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a}, expected ${b}`);
 const clear = E.NM.map(() => 0), royal = E.spectrum(EMITTERS.royal);
@@ -62,7 +63,7 @@ for (const preset of Object.keys(PRESETS)) for (const shape of E.SHAPES) for (co
 // boards over the tank: none larger than asked, none on another, all of the lamp covered, the cables within their limit
 for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], [150, 60], [400, 150]]) {
   const d = E.design({ tank: { shape, width, depth_front_back: depth } }), p = d.panels, what = `${shape} ${width} × ${depth}`;
-  const whole = P.areaOf(P.inset(d.tank.outline, 2)), sum = p.list.reduce((s, q) => s + P.areaOf(q.line), 0);
+  const whole = P.areaOf(P.inset(d.tank.outline, H.wall(d.housing))), sum = p.list.reduce((s, q) => s + P.areaOf(q.line), 0);
   assert.ok(sum <= whole + 0.01 && sum > 0.98 * whole, `${what}: ${sum} of ${whole} cm² covered`);
   for (const t of p.types) assert.ok(Math.max(t.w, t.h) <= 57.01 && Math.min(t.w, t.h) <= 47.01, `${what}: ${t.w} × ${t.h}`);
   assert.deepEqual([...p.order].sort((a, b) => a - b), p.list.map((_, i) => i), `${what}: every board on the cable`);
@@ -73,10 +74,32 @@ for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], 
 {
   const d = E.design({ tank: { width: 150 } }), t = d.panels.types; assert.equal(t.length, 1, 'a straight tank takes one kind of board'); assert.equal(d.leds.length, t[0].leds.length * d.panels.list.length);
   assert.ok(d.notes.every(n => n.level !== 'bad') && d.watts.sink.board < 60, 'cool enough without a heatsink');
-  assert.ok(E.design({ tank: { width: 150 }, cooling: { ambient: 38 } }).watts.sink.board > d.watts.sink.board + 9.9);
+  const room = (ambient, housing) => E.design({ tank: { width: 150 }, cooling: { ambient }, housing }).watts.sink.board;
+  assert.ok(room(38, { frame: 'none' }) > room(28, { frame: 'none' }) + 9.9); assert.ok(room(38) > room(28) + 3 && room(38) < room(28) + 9.9, 'the fan takes part of a hot day');
   assert.ok(E.patch(20) > E.patch(40) && E.patch(40) > E.patch(80), 'more room, cooler');
   assert.ok(E.design({ positions: [[20, 25]] }).notes.some(n => /by hand/.test(n.text)));
 }
+// the housing: closed round the boards, flush with the tank; its saw cuts turn once round; fans over the boards; weights add up
+for (const shape of E.SHAPES) for (const [width, depth] of [[40, 30], [90, 50], [200, 60]]) for (const housing of [{}, { frame: 'aluminium', lid: 'plywood', hang: 'wires' }]) {
+  const d = E.design({ tank: { shape, width, depth_front_back: depth }, housing }), h = d.house, what = `housing ${shape} ${width} × ${depth} ${h.frame.kind}`;
+  for (const q of d.panels.list) for (const c of q.line) assert.ok(E.inside(h.inner, ...c) && E.toEdge(h.inner, ...c) > H.GAP - 0.05, `${what}: the boards inside, room for the aerial`);
+  near(h.sides.reduce((s, q) => s + q.cuts[0] + q.cuts[1], 0), 360, 0.1 * 2 * h.sides.length, `${what}: the corners close`);
+  h.sides.forEach((q, i) => { const n = h.sides[(i + 1) % h.sides.length]; assert.deepEqual(q.to, n.from, what); near(q.cuts[1], n.cuts[0], 0.11, `${what}: both sides of a corner alike`); assert.ok(q.long >= 100, `${what}: a side of ${q.long} mm`); });
+  if (['rect', 'trapezoid', 'corner'].includes(shape)) assert.ok(P.areaOf(h.outer) <= P.areaOf(d.tank.outline) * 1.001 && P.areaOf(h.outer) > P.areaOf(d.tank.outline) * 0.95, `${what}: flush with the tank, or a little within`);
+  assert.equal(h.fans.length, h.area > H.FAN.area ? 2 : 1); for (const f of h.fans) assert.ok(E.toEdge(h.inner, ...f) >= H.FAN.size / 20, `${what}: the fan within the frame`);
+  assert.ok(h.held.length >= 3 && (h.legs === null) === (housing.hang === 'wires'), what); assert.ok(h.kg > 0.5 && h.kg < 30, `${what}: ${h.kg} kg`);
+  for (const f of ['lid', 'shield']) { const g = H.drawings(d, { holes: [], inlets: [] })[f], t = H.dxf(g); assert.equal(t.match(/\r\nLINE\r\n/g).length, g.outline.length); assert.ok(!/NaN|undefined/.test(t + H.svg(g, 'x')), what); }
+}
+{
+  const big = { tank: { width: 120 } }, on = E.design(big), off = E.design({ ...big, housing: { fan: false } }), bare = E.design({ ...big, housing: { frame: 'none' } }), t = d => d.watts.sink.board;
+  assert.ok(t(bare) < t(on) && t(on) < t(off), `cooler in the open, warmer without a fan: ${t(bare)} ${t(on)} ${t(off)}`);
+  near(on.watts.sink.fan, H.speed(t(on)), 0.03, 'the fan runs as fast as the heat it leaves asks for');
+  assert.equal(bare.house, null); assert.equal(E.design({ board: { build: 'tiles' } }).house, null);
+  assert.ok(E.commands(on).some(c => /^\+\+fan 1/.test(c)) && !E.commands(on).includes('++fan 0') && !E.commands(bare).some(c => /^\+\+fan [1-9]/.test(c)), 'the lamp is told of its fans');
+  assert.throws(() => E.design({ housing: { frame: 'gold' } }), /housing.frame/); assert.throws(() => E.design({ housing: { fan: 'yes' } }), /housing.fan/);
+}
+// seen from the front, y = 0: a bow bends towards one, a corner tank's right angle is at the back
+{ const y = E.shape('bow', 90, 60).filter(q => q[0] === 45)[0][1]; assert.equal(y, 0); assert.ok(E.shape('corner', 90, 60).some(q => q[0] === 0 && q[1] === 60) && !E.shape('corner', 90, 60).some(q => q[0] === 90 && q[1] === 0)); }
 const base = { board: { build: 'tiles' }, preset: 'reef-lps', tank: { width: 100, water: 70 } }, at = depth => E.design({ ...base, target: { depth } });
 assert.ok(at(60).leds.length > at(20).leds.length, 'deeper takes more LEDs');
 assert.ok(E.absorption(0.4)[26] > 0.4 && E.absorption(0)[5] < 0.02, 'red goes first in clear water');

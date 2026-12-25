@@ -6,7 +6,11 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 
 **[Open the design page](https://ledcraft.hardcraft.ai/)** (runs in the browser, sends nothing anywhere)
 
-![The design page: a tank that narrows towards the back, its light in three dimensions and from above, the day and the circuit board](docs/img/designer.jpg)
+![A drawing of a finished lamp, oak frame and grey aluminium lid, standing on legs on a reef tank with corals and fish](docs/img/finished.jpg)
+
+*Drawn by the design page from the design, not a photograph: nobody has built one yet.*
+
+![The design page: a tank, its light in three dimensions and from above, the day and the circuit board](docs/img/designer.jpg)
 
 > **Status:** just started (December 2026). The design page, the command line tool, the AI skills and a first firmware
 > exist. **No lamp has been built or measured, and the firmware has not run on a board.** The light figures are
@@ -20,15 +24,17 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   water, each colour by itself: red is lost first in clear water, blue in yellowed water.
 - **Salt or fresh.** Starting points for stony and soft corals, for easy and demanding plants, and for fish alone: the
   mix of colours, the amount, the length of the day, and a slow start for animals new to the lamp.
-- **See it first.** The tank in three dimensions, the light from above at any depth, the whole day played through.
+- **See it first.** The finished lamp on your tank, with corals or plants and fish in its light at any hour. The tank in three dimensions, the light from above at any depth, the whole day played through.
 - **LEDs you choose.** Counts, colours and current are yours to change; put the figures of the part you buy in the
   design file and everything follows.
 - **The circuit boards too, no wiring.** Ordinary two-layer boards cover the tank, none larger than the size you give (570 × 470 mm to
   start with), and join with ready-made flat cables. The LEDs are at their right places on the lower side, the drivers and the Pico
   above. Routed in front of you with [PCBCraft](https://hardcraft.ai/pcbcraft/)'s engine, shown in its 3D view, taken along as KiCad projects
   with 3D models. Two other ways to build are there: [hw/README.md](hw/README.md).
-- **Cool without a heatsink.** The LEDs stand apart, so that each has copper to cool on. The page tells how warm it gets, and the lamp
-  dims itself when it gets hot.
+- **A lamp, not only boards.** A frame of oak or aluminium, a lid of aluminium or plywood, a clear shield, one quiet fan, on legs
+  or on wires. The package has the saw list, the shopping list and drawings that a laser cutter takes.
+- **Cool without a heatsink.** The LEDs stand apart, so that each has copper to cool on, and the fan runs as fast as the heat asks. The page
+  tells how warm it gets, and the lamp dims itself when it gets hot.
 - **Power from a drawer.** Up to 24 V the controller takes the supply of an old laptop or the like: two sizes of round plug,
   either way round, with a fuse and surge protection. Larger lamps run on 48 V.
 - **Take it along, bring it back.** One ZIP has the design, the board, the settings and the AI skills. Open it on the page
@@ -47,6 +53,8 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 | Firmware (`fw-pico/`) | Builds for Pico 2 W, Pico 2 and Pico W. The lamp's logic is tested on a computer. Not run on a board. |
 | Heat | Worked out from the LEDs to the air, the way through the board on a grid (`test/thermal.mjs`). Not measured. |
 | Circuit boards (`designer/board.js`) | Made from the design: schematic, board, parts list, 3D models. The boards of twelve lamps, all three ways of building, passed KiCad's electrical and design rule checks with no errors and schematic and board alike. **No board has been ordered or built.** What it rests on: [hw/README.md](hw/README.md). |
+| Housing (`designer/housing.js`) | Sizes, saw list and drawings made from the design; the drilled holes are tested against the boards. Heat, weight and air worked out. **Not built.** |
+| Picture of the finished lamp (`designer/scene.js`, `designer/life.js`) | To look at: colours and brightness are made for the eye, the figures are in the other views. The animals and plants are drawn by the program, of no particular tank. |
 | AI skills (`skill/`) | First versions. |
 
 ## Use it from the command line
@@ -55,6 +63,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 node tools/ledcraft.mjs show examples/corner-reef.json          # what the design gives
 node tools/ledcraft.mjs files examples/corner-reef.json out     # LED places, strings, controller settings
 node tools/ledcraft.mjs board examples/round-retrofit.json board # the circuit boards: KiCad projects, routed
+node tools/ledcraft.mjs housing examples/planted-120.json housing # saw list, shopping list, drawings of lid and shield
 node tools/ledcraft.mjs pack examples/round-retrofit.json lamp.zip # everything in one file, to open on the page or with an AI
 node tools/ledcraft.mjs link examples/corner-reef.json          # the design page with this design in it
 ```
@@ -66,7 +75,7 @@ A design file holds only what differs from the defaults; `node tools/ledcraft.mj
 A Raspberry Pi Pico 2 W by default, on [craftcore](https://github.com/hardcraft-ai/craftcore): the same line protocol
 over USB, Wi-Fi and Bluetooth as every Hardcraft device, updates over the air, and a console in the browser. Eight
 channels, a day of up to twelve points, sunrise and sunset, moonlight that follows the real moon, a slow start over
-weeks, and dimming when the boards get hot, by up to eight thermometers. It goes on by itself when the network is down. Commands:
+weeks, a fan that follows the heat, and dimming when the boards get hot, by up to eight thermometers. It goes on by itself when the network is down. Commands:
 [fw-pico/README.md](fw-pico/README.md).
 
 ## Safety in short
