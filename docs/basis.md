@@ -73,6 +73,9 @@ All of it is worked out, nothing measured. From the light-giving chip outwards:
 | Electric power that is not light | from `wpe` above, about half | the LED figures |
 | Chip to the LED's heat pad | 9 K/W | **our careful assumption** for 3535 parts, many are better. Your part's own: `"rth"` in `emitters` |
 | Heat pad to the aluminium | 15 K/W on the small LED boards, 19 K/W on the one large board | worked out on a grid by `test/thermal.mjs`: 35 µm copper, 0.1 mm of insulation of 1 W/mK. The large board has a second layer of insulation |
+| Heat pad to the board, ordinary FR-4 | 19 K/W | set so that the page is never below the ring-by-ring solution of `test/thermal.mjs`: two layers of 35 µm copper, four fifths of it left, 1.5 mm of FR-4 of 0.3 W/mK, four vias, patches of 15 to 170 cm² |
+| FR-4 board to the air | 15 W/m²K, both faces together | as for the dark sheet: solder mask radiates well. Still air on both sides |
+| A driver module's loss | 0.3 W and 5 % of what goes through | **our assumption** |
 | LED board to heatsink | 2 K·cm²/W | **our assumption** for paste and a not quite flat surface |
 | Heatsink to air | what the page asks for, or `cooling.sink` | |
 | A level aluminium sheet | 15 W/K for a square metre painted or anodised dark, 6 bare | textbook formulas for a level plate 30 cm wide in still air, 27 °C above it, both sides together: about 6 by air, and 13 by radiation if dark (1 if bare); less a fifth, as no room is ideal |

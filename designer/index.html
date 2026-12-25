@@ -46,7 +46,7 @@
     </fieldset>
     <fieldset><legend>Heat</legend>
       <label title="The warmest it gets round the lamp, under a hood for example">Air round it <span><input type="number" data-at="cooling.ambient" min="0" max="60"> °C</span></label>
-      <label title="What the LED boards may have at midday. The firmware starts to dim at 60 °C">LED boards at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
+      <label title="What the boards may have under the LEDs at midday. The firmware starts to dim at 60 °C">At the LEDs at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
       <label class="clustered" title="Empty: the page tells what is needed">Heatsink <span><input type="number" data-at="cooling.sink" min="0.01" max="50" step="0.05" placeholder="needed"> K/W</span></label>
     </fieldset>
     <fieldset><legend>LEDs</legend>
@@ -79,7 +79,7 @@
       <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
       <p class="hint" id="boardwhat"></p>
       <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
-      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, or press V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
+      <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>
     </section>
     <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>

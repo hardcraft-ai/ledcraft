@@ -3,9 +3,28 @@
 There is no fixed board here. `designer/board.js` makes them for each lamp: "Make the boards" on the design page, or
 `node tools/ledcraft.mjs board DESIGN.json DIR`. **None has been ordered, built or tested.**
 
-## Two ways to build, `board.build` in the design
+## Three ways to build, `board.build` in the design
 
-| | `tiles` (default) | `one` |
+**`panels` (default): boards that cover the tank, joined by flat cables.** Ordinary FR-4, two layers, 1.6 mm. The tank's outline, 2 cm in from the
+glass, is divided into boards of at most `board.width` × `board.height` (570 × 470 mm), as few as it goes. A straight tank takes one board several
+times over; other shapes take a few kinds.
+
+- **LEDs alone on the lower side**, one by one and evenly spread, each colour as far from its own kind as it gets. All the rest is on the upper
+  side: dry, and out of the light.
+- **Every board drives its own LEDs.** One has the controller, a thermometer and the jacks or terminals. In a straight tank all are the same
+  board, and `parts.csv` tells which parts go only on that one.
+- **Two alike headers, J41 and J42**, 2 x 8 pins at 2.54 mm: wires 1 to 4 supply, 5 to 8 return, 9 to 16 the dimming of channels 1 to 8. The boards are one
+  chain; `wiring.md` has the order. A cable carries 3 A at most, three quarters of its four wires' ampere each. A larger lamp gets its
+  supply at several boards, and wires 1 to 4 are cut in the cables between.
+- **No heatsink.** The copper of both layers cools the LEDs, 40 to 60 °C in the lamps we tried on paper: [docs/basis.md](../docs/basis.md#heat).
+- **What it costs in drivers:** at least one module for each colour on every board. A 4 m tank takes four times as many as with
+  `tiles`; for lamps of up to four boards the difference is small.
+- **Size:** makers take more than one thinks as a bare board (JLCPCB says 670 × 600 mm for two layers), but less when they solder too
+  (500 × 460 mm there). Not priced yet.
+
+The two others:
+
+| | `tiles` | `one` |
 |---|---|---|
 | Boards | A small LED board for every cluster, all alike, and one controller board, joined with wires | Everything on one board as large as the lamp |
 | LED side | **One** copper layer on aluminium, 1.6 mm | **Two** copper layers on an aluminium base, 1.6 mm |
@@ -19,10 +38,11 @@ Prices are from PCBWay's calculator on 25 December 2026, the smallest order, wit
 
 ## Ordering
 
-- **LED boards:** aluminium, 1 layer, 1.6 mm, white solder mask, black print. Heat conductivity 1 W/mK, the cheapest, is what the figures
+- **Boards over the tank (`panels`):** FR-4, 2 layers, 1.6 mm, white solder mask if it costs no more. If the maker solders, the LED side alone.
+- **LED boards (`tiles`):** aluminium, 1 layer, 1.6 mm, white solder mask, black print. Heat conductivity 1 W/mK, the cheapest, is what the figures
   are worked out with.
-- **Controller board:** FR-4, 2 layers, 1.6 mm.
-- **One large board:** aluminium, 2 layers. On PCBWay's form choose **"Metal base on the bottom side"**: the form's own choice, "Metal core
+- **Controller board (`tiles`):** FR-4, 2 layers, 1.6 mm.
+- **One large board (`one`):** aluminium, 2 layers. On PCBWay's form choose **"Metal base on the bottom side"**: the form's own choice, "Metal core
   in the middle", is another build with copper on both faces. Ask any maker about the vias, which end above the metal, and
   about the size: about 600 × 500 mm is a common limit.
 

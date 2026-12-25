@@ -9,8 +9,8 @@ Pico GP2 … GP9 ──► dimming inputs, channels 1 … 8        GP26 ◄─�
 all grounds joined at one point
 ```
 
-Or let the design page make the boards: small LED boards, a controller board with all the rest on it, and a `wiring.md` that says
-which pad goes where: [hw/README.md](../hw/README.md).
+Or let the design page make the boards: they cover the tank, carry all of this, and join with ready-made flat cables in the order `wiring.md`
+in the package gives. Then there is nothing to wire but the supply: [hw/README.md](../hw/README.md).
 
 ## Supply
 
@@ -38,11 +38,14 @@ The driver takes at least 3 V from the supply: the engine lets a string have 85 
 
 ## Heat
 
-About half of the power becomes heat in the LEDs. The design page works out the heatsink: tell it how warm the air round the lamp gets and
+About half of the power becomes heat in the LEDs. **Boards over the tank** cool themselves, if the air can move above and below them: no
+heatsink. One thermometer stands for all of them; it is on the board with the controller.
+
+For small LED boards or stars the design page works out the heatsink: tell it how warm the air round the lamp gets and
 how warm the LED boards may be. A level aluminium sheet of 3 mm, painted dark, with air on both sides, does for most small lamps and
 carries the LED boards too: M3 screws and a thin layer of heat paste under each. The figures: [basis.md](basis.md#heat).
 
-**A thermometer on every LED board**, because one badly seated board gets hot alone: a 10 kΩ NTC (B 3950) to ground, 10 kΩ to 3.3 V, read
+**A thermometer on every small LED board**, because one badly seated board gets hot alone: a 10 kΩ NTC (B 3950) to ground, 10 kΩ to 3.3 V, read
 at GP26. With more than one, a 74HC4051 chooses which: GP10 to GP12 steer it, `++temps N` says how many there are. The firmware goes by the
 hottest: it dims from 60 °C, down to 20 % at 75 °C, and goes to 20 % if any is missing: **without its thermometers the lamp stays at 20 %.**
 
