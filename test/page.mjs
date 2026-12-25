@@ -31,6 +31,8 @@ const fact = n => run(`document.querySelectorAll('#facts dd')[${n}].textContent`
 
 try {
   await send('Runtime.enable'); await send('Page.enable');
+  // as iOS 27 does it: a message's source is another object than the window it came from
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(MessageEvent.prototype, "source", { get: () => ({}) })' });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/designer/` }); await rest(1500);
   const before = await fact(0);
   assert.match(before, /^\d+ in \d+$/);
@@ -80,10 +82,11 @@ try {
   await run('document.getElementById("pcb").style.cssText = "width:0;height:0"');
   await run('document.getElementById("make").click()');
   await until('the view opens', 'document.getElementById("pcb").contentWindow?.pcbcraft?.view?.data'); await rest(300);
+  assert.match(await run('document.getElementById("wait").innerText'), /(laying|taking|shortening).*\d+ s/s, 'how far it is, while one waits');
   await run('document.getElementById("pcb").style.cssText = ""'); await rest(500);
   assert.ok(await run('document.getElementById("pcb").contentWindow.pcbcraft.view.camera.position.toArray().every(Number.isFinite)'), 'the camera is at a place, not lost');
   await until('the board is made', 'document.getElementById("boardnow").textContent.startsWith("✓")');
-  assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries');
+  assert.equal((await design()).drive.driver, 'pwm', 'the driver the board carries'); assert.ok(await run('document.getElementById("wait").hidden'), 'waited for');
   const seen = 'document.getElementById("pcb").contentWindow.pcbcraft';
   const shows = (what, kind, n) => until(what, `(() => { const p = ${seen}?.view?.parts; return p && p.filter(q => /${kind}/.test(q.part.footprint)).length >= ${n} && p.some(q => q.model); })()`);
   await shows('the first board in PCBCraft\'s view, with 3D models', 'LDD', 2);
@@ -105,7 +108,7 @@ try {
   assert.deepEqual(await design(), { ...kept, name: 'Nano räf' }, 'the same design');
   assert.match(await run('document.getElementById("boardnow").textContent'), /^✓/);
   await run('document.getElementById("again").click()'); await rest(100);
-  await until('routed again', 'document.getElementById("boardnow").textContent.startsWith("✓")');
+  assert.equal(await run('document.getElementById("wait").hidden'), false); await until('routed again', 'document.getElementById("boardnow").textContent.startsWith("✓")');
   await give('board.zip', 'saved["Nano-ra-f-board.zip"]');
   await until('the board alone opens', 'document.getElementById("took").textContent.startsWith("Opened board.zip: the design and its board")');
   assert.equal((await design()).tank.width, 80);

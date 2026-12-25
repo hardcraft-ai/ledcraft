@@ -77,6 +77,12 @@
     <section class="view wide" id="boardview">
       <h2>Circuit boards <small id="boardsum"></small></h2>
       <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
+      <div id="wait" hidden>
+        <p><b id="waitwhat"></b> <span id="waittime"></span></p>
+        <div id="waitleds" aria-hidden="true"></div>
+        <progress id="waitbar" max="1" value="0" aria-label="How far the board is"></progress>
+        <p id="waitfact"></p>
+      </div>
       <p class="hint" id="boardwhat"></p>
       <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
       <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
