@@ -4,6 +4,8 @@
 import * as B from './board.js';
 import * as E from './engine.js';
 import * as H from './housing.js';
+import { guide } from './camera.js';
+import { report } from './cost.js';
 import { CABLE } from './panels.js';
 
 // ---- ZIP, as much of it as this needs
@@ -212,7 +214,7 @@ ${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}
 }
 const SITE = 'https://github.com/hardcraft-ai/ledcraft/blob/main/', PAGE = 'https://ledcraft.hardcraft.ai/';
 export const CARRY = ['skill/ledcraft/SKILL.md', 'skill/ledcraft-build/SKILL.md', 'docs/basis.md', 'docs/wiring.md', 'hw/README.md', 'tools/ledcraft.mjs', 'package.json', 'LICENSE', 'NOTICE',
-  ...['data.js', 'engine.js', 'panels.js', 'board.js', 'housing.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
+  ...['data.js', 'engine.js', 'panels.js', 'board.js', 'housing.js', 'camera.js', 'cost.js', 'models.js', 'pack.js', 'router.js', 'pcbcraft.wasm'].map(f => 'designer/' + f)];
 // `get` gives a file of this repository as bytes. Skills go where Claude Code finds them; what is not carried is linked.
 export async function folder(input, get, board) {
   const d = E.design(input), n = slug(d.name), out = {};
@@ -225,6 +227,8 @@ export async function folder(input, get, board) {
   Object.assign(out, { 'lamp.json': designFile(input), 'lamp.txt': E.commands(d).join('\n') + '\n', 'leds.csv': E.csv(d), 'strings.csv': stringsCsv(d) });
   for (const [k, v] of Object.entries(board || {})) out['kicad/' + k] = v;
   if (d.house) for (const [k, v] of Object.entries(housingFiles(d, board))) out['housing/' + k] = v;
+  if (d.panels) out['cost.md'] = report(d);
+  if (d.camera !== 'none') out['camera.md'] = guide(d);
   out['.gitignore'] = '*.kicad_prl\n*-backups/\nfp-info-cache\n~*.lck\n_autosave-*\n';
   out['README.md'] = `# ${n}
 
@@ -234,7 +238,7 @@ An aquarium lamp designed with [LedCraft](${PAGE}). Calculated, not built or mea
 |---|---|
 | \`lamp.json\` | the design: everything else is made from it |
 | \`kicad/\` | ${!board ? 'not made yet: "Make the board" on the page, or the command below' : d.panels?.list.length > 1 ? 'the circuit boards, a KiCad project for each kind; how they are joined: `wiring.md`' : d.tile ? 'the circuit boards, a KiCad project each: `leds/`, `control/`; how they are wired: `wiring.md`' : 'the circuit board: a KiCad project'} |
-${d.house ? '| `housing/` | how to build the lamp round the boards: steps, what to saw, what to buy, the lid and the shield as drawings for a laser cutter |\n' : ''}| \`lamp.txt\` | the settings for the controller |
+${d.house ? '| `housing/` | how to build the lamp round the boards: steps, what to saw, what to buy, the lid and the shield as drawings for a laser cutter |\n' : ''}${d.panels ? '| `cost.md` | what it costs, about, at which maker |\n' : ''}${d.camera !== 'none' ? '| `camera.md` | the camera beside the tank: what to buy, where it hangs, what is still to be done |\n' : ''}| \`lamp.txt\` | the settings for the controller |
 | \`leds.csv\`, \`strings.csv\` | every LED's place, seen from above, and the strings |
 | \`.claude/skills/\` | skills for an AI assistant: \`ledcraft\` designs, \`ledcraft-build\` builds |
 

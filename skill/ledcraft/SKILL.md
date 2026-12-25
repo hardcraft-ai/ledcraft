@@ -29,6 +29,9 @@ Two or three questions at a time, in the user's own words, and take what they al
    `"housing": { "frame": "oak", "lid": "aluminium", "hang": "legs", "fan": true, "rim": 3 }`. Else `"aluminium"` frame, `"plywood"` lid, `"wires"` from the ceiling;
    `rim` is the glass above the water in cm. `"frame": "none"`: bare boards, for a hood they have. A closed hood gets warm: `"cooling": { "ambient": 35 }`.
 
+8. **A camera too?** `"camera": "side"`: a small box with night vision on the rim at an end glass, for coral spawning, a time-lapse, night life.
+   Say that its program is not written yet: it is in the picture, the price and the shopping, and does not record anything.
+
 Take defaults for the rest and say which you took.
 
 ## 2. Write the design file
@@ -89,7 +92,14 @@ The engine's LEDs are typical ones. Before anything is ordered, choose parts wit
 and temperature the figure is given at, stock. Then run again: counts change. SourceCraft's `part-lookup` skill finds and
 remembers parts, if the user has it.
 
-## 6. Hand over
+## 6. What it costs
+
+`node tools/ledcraft.mjs cost design.json` gives boards and soldering by maker, parts, housing, camera, and the same lamp on boards of other sizes. Ask first who
+solders and who builds: `"order": { "lamps": 1, "solder": "self" | "leds" | "both", "housing": "self" | "cut" | "made", "tax": 25 }`. Give the range, not one figure, and say
+that it is an estimate from the day it names; rows marked guess were asked of nobody. Smaller boards may be cheaper though they take more drivers:
+show that table. Ask the makers with the real files before anything is ordered, and look for the driver modules first (see `ledcraft-build`).
+
+## 7. Hand over
 
 `node tools/ledcraft.mjs files design.json out` writes the LED places, the strings and the controller's settings. `pack` puts
 everything in one ZIP. Go on with the `ledcraft-build` skill.

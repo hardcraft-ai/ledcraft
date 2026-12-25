@@ -64,6 +64,20 @@ try {
   await set('[data-at="lamp.clusters"]', '8');
   assert.match(await fact(0), / in 8$/);
 
+  // step 1 shows the tank, step 2 the boards, step 3 the price
+  const shown = sel => run(`!!document.querySelector(${JSON.stringify(sel)}).getClientRects().length`), step = n => run(`document.querySelector('[data-go="${n}"]').click()`);
+  assert.deepEqual([await shown('#wholeview'), await shown('#boardview'), await shown('#costview')], [true, false, false]);
+  await set('[data-at="camera"]', 'side'); assert.equal((await design()).camera, 'side'); for (let i = 0; i < 50 && !(await run(`!!${world}.all.getObjectByName('camera')`)); i++) await rest(200); assert.ok(await run(`!!${world}.all.getObjectByName('camera')`), 'the camera is in the picture');
+  await run('document.getElementById("next").click()'); await run('document.getElementById("next").click()');
+  assert.deepEqual([await shown('#wholeview'), await shown('#boardview'), await shown('#costview')], [false, false, true]);
+  assert.match(await run('document.getElementById("costtotal").textContent'), /over the tank only/, 'no price for tiles');
+  await set('[data-at="board.build"]', 'panels'); await set('[data-at="board.width"]', '570'); const price = await run('document.getElementById("costtotal").textContent'); assert.match(price, /^€\d+ to \d+$/);
+  assert.equal(await run('document.querySelectorAll("#fabs tr").length'), 4); assert.ok(await run('document.querySelectorAll("#camerarows tr").length > 2'));
+  await set('[data-at="order.lamps"]', '5'); assert.notEqual(await run('document.getElementById("costtotal").textContent'), price); await set('[data-at="order.lamps"]', '1');
+  const was = (await design()).board; await run('document.querySelector("#sizes button").click()'); assert.notDeepEqual((await design()).board, was, 'another size taken'); assert.ok(await run('document.querySelectorAll("#sizes .best").length === 1'), 'and marked');
+  await set('[data-at="board.build"]', 'tiles'); await run('document.getElementById("back").click()');
+  assert.deepEqual([await shown('#wholeview'), await shown('#boardview'), await shown('#costview')], [false, true, false]);
+
   // a lamp of 4 by 2 clusters on 100 by 50 cm: the plan's scale as the page works it out
   await run('document.getElementById("plan").scrollIntoView({ block: "center" })'); await rest(200);
   const box = await run('(() => { const r = document.getElementById("plan").getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()');
@@ -128,11 +142,12 @@ try {
   assert.equal((await design()).tank.width, 80);
   await give('bad.zip', '"PK nonsense"'); await until('a broken file is said', '/broken/.test(document.getElementById("took").textContent)');
 
-  await run('document.getElementById("play").click()'); await rest(700);
+  assert.ok(await shown('#boardview'), 'a package with boards opens at the boards'); await run('document.getElementById("play").click()'); await rest(700);
   const clock = await run('document.getElementById("minuteout").textContent'); await rest(300);
   assert.notEqual(await run('document.getElementById("minuteout").textContent'), clock, 'the day plays');
   await run('document.getElementById("play").click()');
-  assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), 'nothing runs over the side');
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
+  for (const n of [1, 2, 3]) { await step(n); await rest(200); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), `nothing runs over the side in step ${n}`); }
   assert.deepEqual(wrong, []);
   console.log('ok');
 } finally {

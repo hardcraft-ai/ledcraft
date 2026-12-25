@@ -24,6 +24,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   water, each colour by itself: red is lost first in clear water, blue in yellowed water.
 - **Salt or fresh.** Starting points for stony and soft corals, for easy and demanding plants, and for fish alone: the
   mix of colours, the amount, the length of the day, and a slow start for animals new to the lamp.
+- **Three steps.** Your tank and wishes, the boards and the light, what it costs.
 - **See it first.** The finished lamp on your tank, with corals or plants and fish in its light at any hour. The tank in three dimensions, the light from above at any depth, the whole day played through.
 - **LEDs you choose.** Counts, colours and current are yours to change; put the figures of the part you buy in the
   design file and everything follows.
@@ -33,6 +34,9 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   with 3D models. Two other ways to build are there: [hw/README.md](hw/README.md).
 - **A lamp, not only boards.** A frame of oak or aluminium, a lid of aluminium or plywood, a clear shield, one quiet fan, on legs
   or on wires. The package has the saw list, the shopping list and drawings that a laser cutter takes.
+- **What it costs, before you start.** Boards and soldering at three makers, parts, housing by who makes it, and the same lamp on boards of other
+  sizes. An estimate from the makers' own calculators on a day that is told, not an offer.
+- **A camera, if you like**, at the end glass: coral spawning at night, a time-lapse. Planned and priced; **its program is not written yet**.
 - **Cool without a heatsink.** The LEDs stand apart, so that each has copper to cool on, and the fan runs as fast as the heat asks. The page
   tells how warm it gets, and the lamp dims itself when it gets hot.
 - **Power from a drawer.** Up to 24 V the controller takes the supply of an old laptop or the like: two sizes of round plug,
@@ -55,6 +59,8 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 | Circuit boards (`designer/board.js`) | Made from the design: schematic, board, parts list, 3D models. The boards of twelve lamps, all three ways of building, passed KiCad's electrical and design rule checks with no errors and schematic and board alike. **No board has been ordered or built.** What it rests on: [hw/README.md](hw/README.md). |
 | Housing (`designer/housing.js`) | Sizes, saw list and drawings made from the design; the drilled holes are tested against the boards. Heat, weight and air worked out. **Not built.** |
 | Picture of the finished lamp (`designer/scene.js`, `designer/life.js`) | To look at: colours and brightness are made for the eye, the figures are in the other views. The animals and plants are drawn by the program, of no particular tank. |
+| Prices (`designer/cost.js`) | Rows are marked as read from a maker or seller, or as our guess: [docs/basis.md](docs/basis.md#prices). Nothing has been ordered. |
+| Driver modules | **The kind the boards are made for is going out of production.** Look for them before you order boards. |
 | AI skills (`skill/`) | First versions. |
 
 ## Use it from the command line
@@ -64,6 +70,7 @@ node tools/ledcraft.mjs show examples/corner-reef.json          # what the desig
 node tools/ledcraft.mjs files examples/corner-reef.json out     # LED places, strings, controller settings
 node tools/ledcraft.mjs board examples/round-retrofit.json board # the circuit boards: KiCad projects, routed
 node tools/ledcraft.mjs housing examples/planted-120.json housing # saw list, shopping list, drawings of lid and shield
+node tools/ledcraft.mjs cost examples/planted-120.json          # what it costs, about, by maker and board size
 node tools/ledcraft.mjs pack examples/round-retrofit.json lamp.zip # everything in one file, to open on the page or with an AI
 node tools/ledcraft.mjs link examples/corner-reef.json          # the design page with this design in it
 ```

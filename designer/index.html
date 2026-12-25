@@ -15,16 +15,25 @@
   <p>A lamp made for your tank. Nothing here has been measured on a real lamp yet: the figures are calculated.</p>
   <nav><a href="https://github.com/hardcraft-ai/ledcraft">Code, firmware and AI skills</a><a href="https://hardcraft.ai">hardcraft.ai</a></nav>
 </header>
+<nav id="steps" aria-label="Steps">
+  <ol>
+    <li><button type="button" data-go="1"><i>1</i> <span>Your tank<small>size and wishes</small></span></button></li>
+    <li><button type="button" data-go="2"><i>2</i> <span>Boards and light<small>LEDs, light, circuit boards</small></span></button></li>
+    <li><button type="button" data-go="3"><i>3</i> <span>What it costs<small>makers compared, files</small></span></button></li>
+  </ol>
+  <button type="button" id="open">Open a saved design…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden>
+</nav>
+<p id="took" role="status"></p>
 <main>
   <form id="form" autocomplete="off">
-    <fieldset><legend>What lives there</legend>
+    <fieldset data-steps="1"><legend>What lives there</legend>
       <label class="wide">Tank <select data-at="preset" id="preset"></select></label>
       <label title="Photosynthetic light (PAR), µmol/m²/s">Light wanted <span><input type="number" data-at="target.par" min="1" max="1000" step="5"> PAR</span></label>
       <label>at the depth of <span><input type="number" data-at="target.depth" min="0" max="300" step="1"> cm</span></label>
       <label>Day length <span><input type="number" data-at="target.hours" min="1" max="16" step="0.5"> h</span></label>
       <label>Midday at <span><input type="time" data-at="day.noon"></span></label>
     </fieldset>
-    <fieldset><legend>Tank</legend>
+    <fieldset data-steps="1"><legend>Tank</legend>
       <label class="wide">Shape <select id="shape"><option value="rect">Rectangle</option><option value="trapezoid">Trapezoid</option><option value="corner">Corner triangle</option><option value="bow">Bow front</option><option value="round">Round</option><option value="ell">L shape</option><option value="own">Own shape: drag the corners</option></select></label>
       <label>Width <span><input type="number" data-at="tank.width" min="5" max="1000"> cm</span></label>
       <label>Front to back <span><input type="number" data-at="tank.depth_front_back" min="5" max="1000"> cm</span></label>
@@ -32,7 +41,7 @@
       <label>Water depth <span><input type="number" data-at="tank.water" min="5" max="300"> cm</span></label>
       <label>Yellowness <span><input type="number" data-at="target.tint" min="0" max="10" step="0.05"> 1/m</span></label>
     </fieldset>
-    <fieldset><legend>Lamp</legend>
+    <fieldset data-steps="2"><legend>Lamp</legend>
       <label>Above the water <span><input type="number" data-at="lamp.height" min="2" max="200"> cm</span></label>
       <label>Lens <span><input type="number" data-at="lamp.beam" min="20" max="120" step="5"> °</span></label>
       <label class="clustered">Clusters <span><input type="number" data-at="lamp.clusters" min="1" max="200" placeholder="auto"></span></label>
@@ -45,50 +54,55 @@
       <label class="sheets">and <span><input type="number" data-at="board.height" min="100" max="1500" step="10"> mm</span></label>
       <label class="wide">Driver <select data-at="drive.driver" id="driver"></select></label>
     </fieldset>
-    <fieldset id="housing"><legend>Housing</legend>
+    <fieldset id="housing" data-steps="1"><legend>How it looks</legend>
       <label>Frame <select data-at="housing.frame"><option value="oak">Oak</option><option value="aluminium">Aluminium</option><option value="none">None: bare boards</option></select></label>
       <label class="housed">Lid <select data-at="housing.lid"><option value="aluminium">Aluminium</option><option value="plywood">Plywood</option></select></label>
       <label class="housed">It stands or hangs <select data-at="housing.hang"><option value="legs">On legs on the glass</option><option value="wires">On wires from the ceiling</option></select></label>
       <label class="housed" title="Glass above the water, where the legs stand">Rim above the water <span><input type="number" data-at="housing.rim" min="0" max="50" step="0.5"> cm</span></label>
       <label class="housed wide" title="Blows room air in through the lid, slower when the lamp is cool, and keeps the damp air out"><span><input type="checkbox" data-at="housing.fan"> A quiet fan in the lid</span></label>
     </fieldset>
-    <fieldset><legend>Heat</legend>
+    <fieldset data-steps="2"><legend>Heat</legend>
       <label title="The warmest it gets round the lamp, under a hood for example">Air round it <span><input type="number" data-at="cooling.ambient" min="0" max="60"> °C</span></label>
       <label title="What the boards may have under the LEDs at midday. The firmware starts to dim at 60 °C">At the LEDs at most <span><input type="number" data-at="cooling.limit" min="30" max="90"> °C</span></label>
       <label class="clustered" title="Empty: the page tells what is needed">Heatsink <span><input type="number" data-at="cooling.sink" min="0.01" max="50" step="0.05" placeholder="needed"> K/W</span></label>
     </fieldset>
-    <fieldset><legend>LEDs</legend>
+    <fieldset data-steps="2"><legend>LEDs</legend>
       <table id="mix"><thead><tr><th>LED<th>Light, %<th>Count<th>Midday</tr></thead><tbody></tbody></table>
       <label class="wide">Add <select id="add"><option value="">another LED…</option></select></label>
       <button type="button" id="auto" hidden>Back to calculated counts and places</button>
+    </fieldset>
+    <fieldset data-steps="1"><legend>A camera too</legend>
+      <label class="wide">Camera <select data-at="camera"><option value="none">None</option><option value="side">At the end glass, sees in the dark</option></select></label>
+      <p class="hint wide">For corals that spawn at night, a time-lapse, or who comes out when the light is off. It hangs on the rim, outside the water. The camera's own program is not written yet.</p>
+    </fieldset>
+    <fieldset data-steps="3"><legend>What to price</legend>
+      <label>Lamps <span><input type="number" data-at="order.lamps" min="1" max="100" step="1"></span></label>
+      <label title="Tax on what you buy, where you live. Makers and parts sellers show prices without it">Tax <span><input type="number" data-at="order.tax" min="0" max="50" step="0.5"> %</span></label>
+      <label class="wide">Soldering <select data-at="order.solder"><option value="self">I solder everything</option><option value="leds">The maker solders the LED side</option><option value="both">The maker solders both sides</option></select></label>
+      <label class="wide housed">Housing <select data-at="order.housing"><option value="self">I saw, drill and build it</option><option value="cut">Lid and shield cut to order, I build it</option><option value="made">A workshop builds it</option></select></label>
     </fieldset>
     <p id="error" role="alert"></p>
   </form>
 
   <div id="views">
-    <section class="view wide" id="wholeview">
+    <section class="view wide" id="wholeview" data-steps="1">
       <h2>On your tank <small id="wholewhat"></small></h2>
       <canvas id="whole" role="img" aria-label="The finished lamp over your tank, in three dimensions, with plants and animals of the kind it is for"></canvas>
       <p class="hint">Drag to turn, two fingers or the wheel to come nearer. <button type="button" id="apart" aria-pressed="false">Take it apart</button> <button type="button" id="picture">Save the picture</button> <label class="grow">Time of day <input type="range" id="hour" min="0" max="1439" step="1"></label> <output id="hourout"></output></p>
       <p class="hint" id="wholenote">Drawn from your design's own measures; nobody has built one yet. The animals and plants are examples, not advice on what fits together.</p>
     </section>
-    <section class="view big">
+    <section class="view big" data-steps="2">
       <h2>In the tank</h2>
       <canvas id="tank" tabindex="0" role="img" aria-label="The tank and its light in three dimensions"></canvas>
       <p class="hint">Drag to turn. <label><input type="radio" name="look" value="eye" checked> as it looks</label> <label><input type="radio" name="look" value="par"> amount of light</label></p>
     </section>
-    <section class="view big">
+    <section class="view big" data-steps="2">
       <h2>From above <small id="planwhat"></small></h2>
       <canvas id="plan" role="img" aria-label="Light at the chosen depth, seen from above, with the LEDs"></canvas>
       <p class="hint"><label>Depth <input type="range" id="depth" min="0" step="1"> <output id="depthout"></output></label> <label><input type="checkbox" id="leds" checked> LEDs</label> <span class="clustered">Drag a cluster to move it; double-click adds one, or removes the one under it.</span></p>
       <div id="scale"></div>
     </section>
-    <section class="view wide" id="dayview">
-      <h2>The day <small id="daywhat"></small></h2>
-      <svg id="day" role="img" aria-label="Level of every channel through the day"></svg>
-      <p class="hint"><button type="button" id="play">▶ Play the day</button> <label class="grow"><input type="range" id="minute" min="0" max="1439" step="1" aria-label="Time of day"></label> <output id="minuteout"></output></p>
-    </section>
-    <section class="view wide" id="boardview">
+    <section class="view wide" id="boardview" data-steps="2">
       <h2>Circuit boards <small id="boardsum"></small></h2>
       <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
       <div id="wait" hidden>
@@ -102,20 +116,37 @@
       <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, press Flip for the other side, or V for the layers. Ordinary boards cover the tank and join with ready-made flat cables: the LEDs on the lower side, spread so that they cool without a heatsink, the drivers and the Pico on the upper. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>
     </section>
-    <section class="view"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
-    <section class="view"><h2>Colours in the water</h2><svg id="spec" role="img" aria-label="Spectrum at the surface and at the target depth"></svg></section>
-    <section class="view"><h2>In figures</h2><dl id="facts"></dl></section>
-    <section class="view"><h2>Worth a look</h2><ul id="notes" class="notes"></ul></section>
-    <section class="view"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
-    <section class="view"><h2>Take it with you</h2>
-      <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button><button type="button" id="open" class="main">Open…</button><input type="file" id="file" accept=".zip,.json,.kicad_pcb" hidden></p>
+    <section class="view wide" id="dayview" data-steps="2">
+      <h2>The day <small id="daywhat"></small></h2>
+      <svg id="day" role="img" aria-label="Level of every channel through the day"></svg>
+      <p class="hint"><button type="button" id="play">▶ Play the day</button> <label class="grow"><input type="range" id="minute" min="0" max="1439" step="1" aria-label="Time of day"></label> <output id="minuteout"></output></p>
+    </section>
+    <section class="view" data-steps="2"><h2>Light by depth</h2><svg id="deep" role="img" aria-label="Light by depth"></svg></section>
+    <section class="view" data-steps="2"><h2>Colours in the water</h2><svg id="spec" role="img" aria-label="Spectrum at the surface and at the target depth"></svg></section>
+    <section class="view" data-steps="2"><h2>In figures</h2><dl id="facts"></dl></section>
+    <section class="view" data-steps="1 2"><h2>Worth a look</h2><ul id="notes" class="notes"></ul></section>
+    <section class="view" data-steps="2"><h2>Strings, one driver each</h2><div class="scroll"><table id="strings"></table></div></section>
+    <section class="view wide" data-steps="3" id="costview">
+      <h2>What it costs, about <small id="costwhat"></small></h2>
+      <p id="costtotal"></p>
+      <p class="hint" id="costnote"></p>
+      <h3>Circuit boards, by maker</h3>
+      <div class="scroll tall"><table id="fabs" class="money"></table></div>
+      <h3>On boards of other sizes <small>the whole lamp, at the cheapest maker</small></h3>
+      <div class="scroll tall"><table id="sizes" class="money"></table></div>
+    </section>
+    <section class="view big" data-steps="3"><h2>The lamp round the boards</h2><table id="makes" class="money"></table><table id="houserows" class="money"></table><table id="camerarows" class="money"></table></section>
+    <section class="view big" data-steps="3"><h2>Parts for the boards</h2><table id="partrows" class="money"></table><p class="hint" id="driversnote"></p></section>
+    <section class="view wide" data-steps="3" id="takeview"><h2>Take it with you</h2>
+      <p id="noboards" class="hint">No circuit boards are in it yet. <button type="button" id="toboards">Make the boards in step 2</button></p>
+      <p class="row"><button type="button" data-get="all" class="main">Everything (ZIP)</button></p>
       <p>The ZIP is a folder to work in: the design, the board if you made one, the settings, the housing with its cutting list and drawings, and the skills with which an AI assistant goes on. Open it here again, or any of these alone:</p>
       <p class="row"><button type="button" data-get="json">Design (JSON)</button><button type="button" data-get="board" disabled>Board (KiCad)</button><button type="button" data-get="skills">AI skills</button><button type="button" data-get="csv">LED places (CSV)</button><button type="button" data-get="txt">Lamp settings</button><button type="button" data-get="link">Copy link</button></p>
-      <p id="took" role="status"></p>
       <pre id="commands" class="scroll"></pre>
     </section>
   </div>
 </main>
+<nav id="onward" aria-label="Next step"><button type="button" id="back">← Back</button><span id="where"></span><button type="button" id="next" class="main"></button></nav>
 <div id="tip" hidden></div>
 <script type="module" src="designer.js"></script>
 </body>

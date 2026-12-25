@@ -6,6 +6,7 @@
 //   node tools/ledcraft.mjs files DESIGN.json DIR       leds.csv, strings.csv, lamp.txt, summary.json into DIR
 //   node tools/ledcraft.mjs board DESIGN.json DIR       the circuit board as KiCad files, placed and routed
 //   node tools/ledcraft.mjs housing DESIGN.json DIR     the frame, lid and shield: steps, cutting list, shopping list, drawings
+//   node tools/ledcraft.mjs cost DESIGN.json            what it costs, about, at three board makers; and on boards of other sizes
 //   node tools/ledcraft.mjs pack DESIGN.json FILE.zip   everything in one file: design, board, settings, skills, tools
 //   node tools/ledcraft.mjs link DESIGN.json            the design page with this design in it
 //   DESIGN.json may also be a ZIP or a KiCad board the page or this tool made: the design is taken out of it.
@@ -14,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { DRIVERS, EMITTERS, PRESETS } from '../designer/data.js';
 import { boards, pcb, project } from '../designer/board.js';
+import * as C from '../designer/cost.js';
 import * as E from '../designer/engine.js';
 import { boardFiles, boardName, folder, housingFiles, open, slug, stringsCsv, zip } from '../designer/pack.js';
 import { engine, routing } from '../designer/router.js';
@@ -49,10 +51,11 @@ function text(d) {
 try {
   if (what === 'presets') {
     console.log(JSON.stringify({ presets: PRESETS, emitters: EMITTERS, drivers: DRIVERS, shapes: E.SHAPES, defaults: E.DEFAULTS }, null, 2));
-  } else if (['show', 'files', 'board', 'housing', 'pack', 'link'].includes(what) && file && (!['files', 'board', 'housing', 'pack'].includes(what) || dir)) {
+  } else if (['show', 'files', 'board', 'housing', 'cost', 'pack', 'link'].includes(what) && file && (!['files', 'board', 'housing', 'pack'].includes(what) || dir)) {
     const had = await open(basename(file), readFileSync(file)), input = had.design, d = E.design(input);
     if (what === 'link') console.log(`${PAGE}#${Buffer.from(JSON.stringify(input)).toString('base64url')}`);
     else if (what === 'show') console.log(dir === '--json' ? JSON.stringify(summary(d), null, 2) : text(d));
+    else if (what === 'cost') console.log(C.report(d) + (d.panels ? `\n## On boards of other sizes\n\n${C.sizes(input, E.design).map(s => `- at most ${s.width} × ${s.height} mm: ${s.boards} of ${s.size} mm, ${s.drivers} drivers, ${C.range(s.total)} (${s.fab})`).join('\n')}\n` : ''));
     else if (what === 'housing') {
       if (!d.house) throw Error('This design has no housing: "housing": { "frame": "oak" }, and boards over the tank.');
       mkdirSync(dir, { recursive: true }); const files = housingFiles(d, had.board); for (const [n, t] of Object.entries(files)) writeFileSync(join(dir, n), t); console.log(`${dir}: ${Object.keys(files).join(', ')}`);
@@ -82,7 +85,7 @@ try {
     }
     if (d.notes.some(n => n.level === 'bad')) process.exitCode = 2;
   } else {
-    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | board DESIGN.json DIR | housing DESIGN.json DIR | pack DESIGN.json FILE.zip | link DESIGN.json | presets');
+    console.error('ledcraft.mjs show DESIGN.json [--json] | files DESIGN.json DIR | board DESIGN.json DIR | housing DESIGN.json DIR | cost DESIGN.json | pack DESIGN.json FILE.zip | link DESIGN.json | presets');
     process.exitCode = 1;
   }
 } catch (e) {
