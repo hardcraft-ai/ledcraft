@@ -79,6 +79,8 @@ try {
   const shows = (what, kind, n) => until(what, `(() => { const p = ${seen}?.view?.parts; return p && p.filter(q => /${kind}/.test(q.part.footprint)).length >= ${n} && p.some(q => q.model); })()`);
   await shows('the controller in PCBCraft\'s view, with 3D models', 'LDD', 2);
   assert.equal(await run('document.querySelectorAll("#which input").length'), 2, 'two boards to choose from');
+  assert.match(await run('document.getElementById("boardsum").textContent'), /^\d+ LED boards? of \d+ × \d+ mm .*one controller board/, 'what the lamp is made of');
+  assert.match(await run('document.getElementById("boardwhat").textContent'), /^Controller: \d+ × \d+ mm/, 'which board is shown');
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-control.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
   await run('document.querySelectorAll("#which input")[1].click()'); await shows('the LED board', 'LED', 3);
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-leds.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }

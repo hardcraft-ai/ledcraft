@@ -73,8 +73,9 @@
       <p class="hint"><button type="button" id="play">▶ Play the day</button> <label class="grow"><input type="range" id="minute" min="0" max="1439" step="1" aria-label="Time of day"></label> <output id="minuteout"></output></p>
     </section>
     <section class="view wide" id="boardview">
-      <h2>Circuit board <small id="boardwhat"></small></h2>
+      <h2>Circuit boards <small id="boardsum"></small></h2>
       <p class="row"><button type="button" id="make">Make the board</button><button type="button" id="again" hidden>Route it again</button> <span id="which" role="group" aria-label="Board shown"></span> <span id="boardnow" role="status"></span></p>
+      <p class="hint" id="boardwhat"></p>
       <iframe id="pcb" title="The circuit board, as PCBCraft draws it" hidden></iframe>
       <p class="hint" id="boardhint">Placed and routed here in your browser, and drawn as PCBCraft draws it: turn it in 3D, or press V for the layers. Small LED boards are the cheap way: one copper layer on aluminium, all alike, wired to a controller board of ordinary FR-4 with a driver for each string and the Pico. Up to 24 V the supply comes in by a round plug, either way round: an old laptop's, for example. Nothing is sent anywhere.</p>
       <ul id="boardnotes" class="notes"></ul>

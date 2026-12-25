@@ -221,6 +221,8 @@ function words() {
   const w = d.watts.sink, facts = [[d.tile ? 'LEDs in LED boards' : 'LEDs in clusters', `${d.leds.length} in ${d.clusters.length}`], ['Drivers', d.strings.length], ['Mean light at the target', `${d.target_field.mean.toFixed(0)} µmol/m²/s`], ['Darkest place there', `${Math.round(100 * d.target_field.min / d.target_field.mean)} % of the mean`],
     ['Mean at the bottom', `${d.floor.mean.toFixed(0)} µmol/m²/s`], ['Power at midday', `${d.watts.day.toFixed(0)} W`], ['Power with all LEDs full', `${d.watts.full.toFixed(0)} W`], ['Heat at midday', `${w.day.toFixed(0)} W`], ['Heatsink', `${w.need.toFixed(2)} K/W or less`], ['or a dark 3 mm aluminium sheet', `${(w.dark / 100).toFixed(0)} dm²`], ['LED boards at midday', `${w.board.toFixed(0)} °C, chips ${w.chip.toFixed(0)} °C`], ['Supply', `${d.drive.supply} V, ${d.watts.supply} W or more`]];
   $('facts').replaceChildren(...facts.flatMap(([a, b]) => [Object.assign(document.createElement('dt'), { textContent: a }), Object.assign(document.createElement('dd'), { textContent: b })]));
+  const n = d.clusters.length, t = d.tile;            // what the whole lamp is made of: the board shown below is one of these
+  $('boardsum').textContent = t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
   const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];
   $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
   const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
@@ -351,7 +353,7 @@ const words2 = notes => $('boardnotes').replaceChildren(...notes.map(n => Object
 const size = s => `${Math.round(s.bbox[2] - s.bbox[0])} × ${Math.round(s.bbox[3] - s.bbox[1])} mm`;
 function showBoard(after) {
   const b = made.list[at = Math.min(at, made.list.length - 1)], folder = b.path.slice(0, b.path.lastIndexOf('/') + 1);
-  $('boardwhat').textContent = b.what || `${size(b.scene)}, ${b.scene.parts.length} parts`;
+  $('boardwhat').textContent = `${made.list.length > 1 ? `${b.title}: ` : ''}` + (b.what || `${size(b.scene)}, ${b.scene.parts.length} parts`);
   look({ type: 'board', ...dressed(b.scene, made.files[b.path], made.files, folder), say: `${b.title}: ${b.metrics.vias} vias`, after, fresh: !after });
 }
 // Routes one board's text and shows it as it goes
