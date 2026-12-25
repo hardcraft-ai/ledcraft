@@ -2,7 +2,7 @@
 // The lamp's engine: from a tank and what lives in it to LEDs, their places, strings, light in the water and the
 // firmware's settings. No drawing and no files here: the design page and tools/ledcraft.mjs both run this.
 // Lengths in cm, x to the right and y towards the viewer's back; depth is measured down from the water's surface.
-import { areaOf, chain, colour, inset, lattice, split } from './panels.js';
+import { areaOf, colour, inset, join, lattice, split } from './panels.js';
 import { DRIVERS, EMITTERS, HEAT, PRESETS, WATER, MODULE } from './data.js';
 import * as H from './housing.js';
 import { CAMERAS } from './camera.js';
@@ -102,7 +102,7 @@ export const DEFAULTS = {
   target: { depth: 25, par: null, mix: null, tint: null, hours: null },                      // null: the preset's
   lamp: { height: 20, margin: 6, beam: null, clusters: null, pitch: 14, emitter_pitch: 0.9, cover: 0.92, optics: 0.88 },
   drive: { mA: 500, supply: 48, driver: 'pwm', reserve: 1.25 },
-  // panels: ordinary boards of width x height mm at most cover the tank, joined by flat cables, the LEDs spread evenly (panels.js);
+  // panels: ordinary boards of width x height mm at most cover the tank and plug into each other, the LEDs spread evenly (panels.js);
   // tiles: one small LED board a cluster, all alike, and a controller board; one: all on one board
   board: { build: 'panels', width: 570, height: 470 },
   cooling: { ambient: 28, limit: 55, sink: null },                                           // °C round the lamp, °C the LED boards may have at midday, the heatsink's K/W
@@ -110,7 +110,7 @@ export const DEFAULTS = {
   housing: { frame: 'oak', lid: 'aluminium', hang: 'legs', fan: true, rim: 3 },
   day: { noon: '15:00' },
   camera: 'none',                                                                            // side: a small night camera at the end glass (camera.js)
-  order: { lamps: 1, solder: 'leds', housing: 'cut', tax: 25 },                              // what the price is worked out for (cost.js); tax in %
+  order: { lamps: 1, assembled: 1, solder: 'leds', housing: 'cut', tax: 25 },                              // what the price is worked out for (cost.js); tax in %
   counts: null, positions: null, emitters: {},
 };
 export function complete(d) {
@@ -148,6 +148,7 @@ export function complete(d) {
   if (!(o.order.solder in SOLDER)) throw Error(`order.solder is "${o.order.solder}": ${Object.keys(SOLDER).join(', ')}`);
   if (!(o.order.housing in MAKES)) throw Error(`order.housing is "${o.order.housing}": ${Object.keys(MAKES).join(', ')}`);
   if (!(Number.isInteger(o.order.lamps) && o.order.lamps >= 1 && o.order.lamps <= 100)) throw Error('order.lamps is a whole number from 1 to 100');
+  if (!(Number.isInteger(o.order.assembled) && o.order.assembled >= 1 && o.order.assembled <= 100)) throw Error('order.assembled is a whole number from 1 to 100');
   if (!(o.order.tax >= 0 && o.order.tax <= 50)) throw Error('order.tax is 0 to 50 %');
   const set = { ...EMITTERS };
   for (const [k, v] of Object.entries(o.emitters)) set[k] = { ...(EMITTERS[k] || { mark: '?', colour: '#888888', max: 1000 }), ...v };
@@ -442,7 +443,7 @@ function cover(o, sheets, on, leds) {
     for (const l of t.leds) leds.push({ ...l, cluster: i + 1, x: p.at[0] + l.x, y: p.at[1] + l.y, string: name(i, l.string) });
     for (const s of t.strings) runs.push({ ...s, id: name(i, s.id), clusters: [i + 1] });
   });
-  return { list, types, strings: runs, amps, ...chain(list, amps, o.drive.supply <= 24) };
+  return { list, types, strings: runs, amps, ...join(list, types, amps, o.drive.supply <= 24, inside) };
 }
 // Boards of ordinary FR-4 cool themselves: each LED's heat spreads in the copper of its own patch, and goes to the air from
 // both faces. test/thermal.mjs solves the same patch step by step.

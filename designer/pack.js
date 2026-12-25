@@ -6,7 +6,7 @@ import * as E from './engine.js';
 import * as H from './housing.js';
 import { guide } from './camera.js';
 import { report } from './cost.js';
-import { CABLE } from './panels.js';
+import { LINK } from './panels.js';
 
 // ---- ZIP, as much of it as this needs
 
@@ -56,14 +56,15 @@ function project(d, b, input, routed) {
   if (leds) steps.push(`The LEDs' pads are for the common 3535 size: + on one side, − on the other, a heat pad between that has no contact to either.\n   **Hold your LED's data sheet against them**, polarity too.`);
   steps.push(b.copper === 1 ? `Order it as **aluminium, 1 layer, 1.6 mm, white solder mask**: ${b.pieces} of them for this lamp. Nothing but the F.Cu layer has copper.` : b.metal ? 'Order it as "aluminium, 2 layers", with the metal base **on the bottom side**, not in the middle. Many makers offer only one layer on aluminium: ask first. The vias join the two copper layers and end above the base.' : `Order it as an ordinary board: **FR-4, 2 layers, 1.6 mm**${sheet ? ', white solder mask if it costs no more: it throws light back' : ''}. ${b.pieces > 1 ? b.pieces + ' are' : 'One is'} needed.`);
   if (sheet) steps.push('Only the LEDs are on the lower side, all else on the upper. If the maker solders, have the LED side done (many take boards up to 500 × 460 mm for that) and solder the few large parts of the upper side by hand.');
-  if (sheet && b.parts.some(p => p.only)) steps.push(`The same board serves in more than one place, so not every part goes on every one: \`parts.csv\` says which are for the board with the controller (board ${d.panels.master + 1}) or for those with supply wires (${d.panels.groups.map(g => g.feed + 1).join(', ')}) only.`);
+  if (sheet && b.parts.some(p => p.only)) steps.push(`The same board serves in more than one place, so not every part goes on every one: \`parts.csv\` says which are for the board with the controller (board ${d.panels.master + 1}) or for those with supply wires (${d.panels.groups.map(g => g.feed + 1).join(', ')}) only${b.parts.some(p => p.only === 'join') ? ', and which strips go on which' : ''}.`);
+  if (sheet && many) steps.push('The strips along the edges join it to its neighbours: pins on one, sockets on the other. Solder them with the boards plugged together and lying flat, so that they fit.');
   if (leds) steps.push(`${sheet ? 'The LEDs look' : 'The parts look'} down into the water: ${b.copper === 1 ? 'each board' : 'the board'} is the mirror image of the plan from above. "BACK OF THE TANK" is printed on the edge that goes there.`);
   if (drivers && (!sheet || b.panel.master)) steps.push('The aerial of the Pico stands out over the edge. Leave metal away from it, the heatsink too.');
   if (sheet && d.house) steps.push(`No heatsink. ${many ? 'Every board hangs' : 'The board hangs'} by its M3 holes from the lid of the housing: \`housing/\` in the package has the drawings and the steps.${many ? ' Join the boards as `wiring.md` beside this folder says.' : ''} J63 is for a control panel later: leave it out if you like.`);
-  else if (sheet) steps.push(`No heatsink: the boards cool in the air on both sides. Hang ${many ? 'each' : 'it'} by its M3 holes, from two rails for example${many ? ': the cables carry no weight' : ''}. Leave room above and below, and keep splashes off with a clear cover on the water's side.${many ? ' Join them as `wiring.md` beside this folder says.' : ''}`);
+  else if (sheet) steps.push(`No heatsink: the boards cool in the air on both sides. Hang ${many ? 'each' : 'it'} by its M3 holes, from two rails for example${many ? ': the strips carry no weight' : ''}. Leave room above and below, and keep splashes off with a clear cover on the water's side.${many ? ' Join them as `wiring.md` beside this folder says.' : ''}`);
   if (b.copper === 1) steps.push('Screw them to the heatsink with heat paste, M3. Wire them as `wiring.md` beside this folder says.');
   const supply = b.plug ? `Supply: ${d.drive.supply} to ${B.JACK.most} V DC, either way round, in one of two plugs (5.5 × 2.1 or 5.5 × 2.5 mm); a plug in J1 cuts J2 off. ${b.amps.toFixed(1)} A with all LEDs full at ${d.drive.supply} V: the supply must give that. An old laptop's supply will do if it does.` : `Supply: ${d.drive.supply} V to J1, ${b.amps.toFixed(1)} A with all LEDs full. ${b.parts.some(p => p.ref === 'J2') ? '5 V, 0.5 A to J2 for the controller. ' : 'U100 makes the controller\'s 5 V from it: no second supply. '}Mind + and −.${b.blows ? ` Fan${b.blows > 1 ? 's' : ''} to ${b.blows > 1 ? 'J61 and J62' : 'J61'}: 5 V, 4 pins, ${H.FAN.amps} A at most each.` : ''}`;
-  const guard = sheet && !b.panel.feed ? 'This board gets its supply through the flat cable.' : `F1 is a ${b.rating} A fuse for a short on the board or in the wiring. D6 takes short spikes and C3 the ringing when a live plug goes in${b.plug ? '' : `; with + and − swapped at J1 D6 conducts and blows F1`}. Neither is a cure for a supply of too high a voltage.`;
+  const guard = sheet && !b.panel.feed ? 'This board gets its supply through the strips from its neighbour.' : `F1 is a ${b.rating} A fuse for a short on the board or in the wiring. D6 takes short spikes and C3 the ringing when a live plug goes in${b.plug ? '' : `; with + and − swapped at J1 D6 conducts and blows F1`}. Neither is a cure for a supply of too high a voltage.`;
   return { [`${n}.kicad_pcb`]: routed, [`${n}.kicad_pro`]: B.project(b, n), [`${n}.kicad_sch`]: B.schematic(d, b, n), ...B.libraries(d, b, n), 'pcbcraft-notes.md': notes(n, b, d), 'parts.csv': B.bom(d, b), 'README.md': `# ${b.id === 'leds' ? `The LED board of ${d.name}, ${b.pieces} alike` : sheet && b.id ? `${b.title} of ${d.name}${b.pieces > 1 ? `, ${b.pieces} alike` : ''}` : b.id ? `The controller board of ${d.name}` : `The board of ${n}`}
 
 ${size}, ${b.copper === 1 ? 'one copper layer on aluminium' : sheet ? `two copper layers on FR-4, LEDs below and the rest above${many ? `; board ${b.places.join(', ')} of the lamp` : ''}` : b.metal ? 'two copper layers on an aluminium base, parts on one side' : 'two copper layers on FR-4'}. **Nobody has built or tested it.** Placed by LedCraft, routed by ${b.copper === 1 ? 'LedCraft too' : 'PCBCraft'}.
@@ -120,22 +121,24 @@ ${p.list.length} boards. Places are from the front left corner of the tank, seen
 |---|---|---|---|
 ${p.list.map((q, i) => `| ${i + 1}${i === p.master ? ', the controller' : ''} | ${title(i)} | ${(q.at[0] - mid.x0).toFixed(1)} | ${(q.at[1] - mid.y0).toFixed(1)} |`).join('\n')}
 
-## Flat cables
+## Joints
 
-Ready-made 16-way cables, 1.27 mm wires with a 2 x 8 plug at each end, pin 1 to pin 1. J41 and J42 of a board are alike: use the nearer one.
-10 to 15 cm is enough between two boards side by side${rows > 1 ? `, about ${Math.ceil(Math.max(...p.types.map(t => t.h)) / 5) * 5 + 10} cm from one row to the next` : ''}.
-**In this order, one after the other, never in a ring:**
+Boards side by side plug into each other, edge to edge: a pin strip bent to the side on one, a socket strip on the other, both on the upper
+side with the electronics. Pins of one board only ever meet sockets of the next at the same place, so nothing can be turned round.
 
-${p.cables.map(c => `- board ${c.from + 1} to board ${c.to + 1}${c.cut ? ': **cut wires 1 to 4 of this cable**, the four from the coloured edge. They carry the supply, and here one fed part of the lamp meets the next' : ''}`).join('\n')}
+${p.links.map(l => `- board ${l.from + 1}, ${l.side === 'right' ? 'right edge (J42)' : 'front edge (J43)'}, into board ${l.to + 1}, ${l.side === 'right' ? 'left edge (J41)' : 'back edge (J44)'}${l.cut ? ': **pull the four + pins out of this pin strip before you solder it.** They are marked VIN in KiCad. Here one fed part of the lamp meets the next' : ''}`).join('\n')}
 
-Wires 1 to 4 carry +, 5 to 8 return, 9 on the dimming of the channels. The most a cable carries here is ${Math.max(...p.groups.map(g => g.worst)).toFixed(1)} A; ${CABLE.amps} A is the limit.
+Right and left are the tank's, seen from above. Fit strips at these places only${rows > 1 ? ': a row is joined to the next at one place. Push each row together first, then the rows' : ''}. Lay the boards on a flat table,
+plug them together, solder the strips, then hang them. There is about 1 mm between the edges. **The strips carry current, no weight**: every board hangs by its own screws.
+
+Four contacts carry +, four or more the return, the rest the dimming of the channels. The most a joint carries here is ${Math.max(...p.groups.map(g => g.worst)).toFixed(1)} A; ${LINK.amps} A is the limit, 1.5 A a contact.
 
 ## Supply
 
 ${p.groups.map(g => `- Board ${g.feed + 1}: ${d.drive.supply} V, ${g.amps.toFixed(1)} A with all LEDs full${p.groups.length > 1 ? `, for boards ${g.boards.map(b => b + 1).join(', ')}` : ''}`).join('\n')}
 
-${p.groups.length > 1 ? 'All from the same supply, or from supplies whose − are joined.' : 'The other boards get it through the cables.'} The controller and the thermometer are on board ${p.master + 1} only: the others are taken to be as warm.
-**Pull no cable while the lamp is on.** A board that gets supply but no dimming signal is held dark by its own resistors.
+${p.groups.length > 1 ? 'All from the same supply, or from supplies whose − are joined.' : 'The other boards get it through the strips.'} The controller and the thermometer are on board ${p.master + 1} only: the others are taken to be as warm.
+**Pull no boards apart while the lamp is on.** A board that gets supply but no dimming signal is held dark by its own resistors.
 `;
 }
 // Notes in the form PCBCraft reads and shows on the board
@@ -170,7 +173,7 @@ export function housingFiles(d, made) {
     oak ? '**Glue the corners** with waterproof glue, clamp them square. Then oil or varnish every face, the sawn ends twice: the air over a tank is wet, over a marine tank salty.' : '**Join the corners** with angle pieces and epoxy. Then paint or anodise.',
     `**Have the lid and the shield cut** from \`lid.dxf\` and \`shield.dxf\` (any laser cutter), or print the SVG files at 100 %, tape them on and drill. Both show the lamp from above.${h.lid.kind === 'aluminium' ? ' Anodise or paint the lid on both sides, dark inside: it takes heat from the boards by radiation.' : ' Varnish both sides and the edges.'}`,
     ...(f ? [`**Fan${f > 1 ? 's' : ''}** under the lid, blowing **down**, the guard and the dust filter on top. Dry room air comes in and the damp air stays out.`] : []),
-    `**Boards:** ${many ? 'each' : 'the board'} on 40 mm spacers under the lid, parts up, LEDs down, "BACK OF THE TANK" to the back. ${many ? 'Join the flat cables. ' : ''}${f ? `Fan lead${f > 1 ? 's to J61 and J62' : ' to J61'}. ` : ''}Bring the supply lead to ${plug ? 'J1 or J2' : 'J1, + and − as printed'}.`,
+    `**Boards:** ${many ? 'each' : 'the board'} on 40 mm spacers under the lid, parts up, LEDs down, "BACK OF THE TANK" to the back. ${many ? 'Plug them together first. ' : ''}${f ? `Fan lead${f > 1 ? 's to J61 and J62' : ' to J61'}. ` : ''}Bring the supply lead to ${plug ? 'J1 or J2' : 'J1, + and − as printed'}.`,
     '**Try it now**, before it closes: `lamp.txt` to the controller, then `++lamp`. The temperature must read right' + (f ? ' and the fan turn (`rpm`) when you warm the thermometer.' : '.'),
     'Screw the 15 mm spacers through the boards, the **shield** under them, and the lid to the frame.',
     h.legs ? `**Legs** on the outside at the marks of the table: 60 mm on the frame. The feet rest on the glass${h.rest < 5 ? '. **The lamp hangs too low for legs: see the note on the page**' : `, ${Math.round(h.rest)} mm below the frame`}.` : `**Wires** from the four eyes to the ceiling. The LEDs hang ${d.lamp.height} cm above the water. The lamp weighs about ${h.kg.toFixed(0)} kg: fix it to a beam.`,

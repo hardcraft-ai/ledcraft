@@ -75,7 +75,7 @@ All of it is worked out, nothing measured. From the light-giving chip outwards:
 | Heat pad to the aluminium | 15 K/W on the small LED boards, 19 K/W on the one large board | worked out on a grid by `test/thermal.mjs`: 35 µm copper, 0.1 mm of insulation of 1 W/mK. The large board has a second layer of insulation |
 | Heat pad to the board, ordinary FR-4 | 19 K/W | set so that the page is never below the ring-by-ring solution of `test/thermal.mjs`: two layers of 35 µm copper, four fifths of it left, 1.5 mm of FR-4 of 0.3 W/mK, four vias, patches of 15 to 170 cm² |
 | FR-4 board to the air | 15 W/m²K, both faces together | as for the dark sheet: solder mask radiates well. Still air on both sides |
-| A driver module's loss | 0.3 W and 5 % of what goes through | **our assumption** |
+| A driver module's loss | at 48 V 0.86 W for 500 mA, 1.1 W for 700 mA; less at a lower supply; a tenth of a watt when dark | read off the efficiency curves of the NLDD-H's data sheet, within 0.2 W; dimming taken as on and off |
 | LED board to heatsink | 2 K·cm²/W | **our assumption** for paste and a not quite flat surface |
 | Heatsink to air | what the page asks for, or `cooling.sink` | |
 | A level aluminium sheet | 15 W/K for a square metre painted or anodised dark, 6 bare | textbook formulas for a level plate 30 cm wide in still air, 27 °C above it, both sides together: about 6 by air, and 13 by radiation if dark (1 if bare); less a fifth, as no room is ideal |
@@ -117,9 +117,9 @@ to boards and parts; what is bought in shops has it already.
 | What | From |
 |---|---|
 | Boards, JLCPCB | their calculator, 5 and 10 pieces of 2-layer FR-4 of several sizes, with the extra for large boards; a curve is drawn through them |
-| Soldering, JLCPCB | set-up, stencil and part fees of their calculator on other boards. The LEDs themselves are among the parts |
+| Soldering, JLCPCB | set-up, stencil and part fees of their calculator on other boards. The LEDs themselves are among the parts. JLCPCB solders two of a kind at the least; the page asks for one unless you say more |
 | Boards, PCBWay | their calculator, 5 pieces from 250 to 466 mm; soldering at its lowest price; delivery as shown to the United States |
 | Boards, AISLER | the formula they publish, sets of 3, delivery included. Soldering is not published: ask |
 | LEDs, modules, Pico, converter, plugs | single pieces at a large seller |
 | Clear acrylic, camera | a shop's price |
-| Oak, lid, fan, legs, cutting, workshop, flat cables, supply where marked | **our guess**, wide on purpose |
+| Oak, lid, fan, legs, cutting, workshop, strips between the boards, supply where marked | **our guess**, wide on purpose |

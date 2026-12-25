@@ -5,7 +5,7 @@ There is no fixed board here. `designer/board.js` makes them for each lamp: "Mak
 
 ## Three ways to build, `board.build` in the design
 
-**`panels` (default): boards that cover the tank, joined by flat cables.** Ordinary FR-4, two layers, 1.6 mm. The tank's outline, 2 cm in from the
+**`panels` (default): boards that cover the tank and plug into each other.** Ordinary FR-4, two layers, 1.6 mm. The tank's outline, 2 cm in from the
 glass, is divided into boards of at most `board.width` × `board.height` (570 × 470 mm), as few as it goes. A straight tank takes one board several
 times over; other shapes take a few kinds.
 
@@ -13,9 +13,10 @@ times over; other shapes take a few kinds.
   side: dry, and out of the light.
 - **Every board drives its own LEDs.** One has the controller, a thermometer and the jacks or terminals. In a straight tank all are the same
   board, and `parts.csv` tells which parts go only on that one.
-- **Two alike headers, J41 and J42**, 2 x 8 pins at 2.54 mm: wires 1 to 4 supply, 5 to 8 return, 9 to 16 the dimming of channels 1 to 8. The boards are one
-  chain; `wiring.md` has the order. A cable carries 3 A at most, three quarters of its four wires' ampere each. A larger lamp gets its
-  supply at several boards, and wires 1 to 4 are cut in the cables between.
+- **Boards plug into each other, edge to edge:** a strip of 2 x 8 pins bent to the side on one, a socket strip on the other, both on the upper
+  side: J41 on the left edge, J42 right, J43 front, J44 back, as seen from above in the tank's own directions. Four contacts supply, four or more
+  return, up to eight dimming. The joints make a tree: along each row, and from row to row once; `wiring.md` lists them. A joint carries 6 A at most by our own limit,
+  1.5 A a contact. A larger lamp gets its supply at several boards, and the joints between those parts go without their + pins. The strips carry no weight.
 - **No heatsink.** The copper of both layers cools the LEDs, 40 to 60 °C in the lamps we tried on paper: [docs/basis.md](../docs/basis.md#heat).
 - **What it costs in drivers:** at least one module for each colour on every board. A 4 m tank takes four times as many as with
   `tiles`; for lamps of up to four boards the difference is small.
@@ -52,7 +53,9 @@ Prices are from PCBWay's calculator on 25 December 2026, the smallest order, wit
 |---|---|---|
 | LEDs | 3535 size. LED boards: the heat pad's copper widens above and below the LED and is joined to nothing. One board: on ground copper with four vias | The heat pad must have no contact to + or −: check the LED's data sheet |
 | Wire pads | 5 × 3.4 mm on the LED boards | On aluminium they need a strong iron or a hot plate |
-| Drivers | Mean Well LDD-…HS, one for each string ([data sheet](https://www.meanwell.com/Upload/PDF/LDD-H/LDD-H-SPEC.PDF)) | 9 to 56 V in, up to 3 V less out, dimmed at 1 kHz straight from the Pico. An open dimming input gives full light, so each channel has a 10 kΩ pull-down. **Going out of production** (read 25 December 2026: the LDD-HS and -HW kinds are marked obsolete at a large seller, none in stock). The successor NLDD-H is sold, but has pins and does not fit the boards yet: look for the modules before you order boards |
+| Drivers | Mean Well NLDD-350H, 500H, 700H or 1050H, one for each string ([data sheet](https://www.meanwell.com/Upload/PDF/NLDD-H/NLDD-H-SPEC.PDF), read 25 December 2026) | 10 to 56 V in, 4 V less out, **6 V at the least**: every string has LEDs enough for that. Dimmed at 1 kHz straight from the Pico. An open dimming input gives full light, so each channel has a 10 kΩ pull-down. For air of 50 °C at most: the page works out the air in the housing. On nine pins, soldered by hand after the LEDs; the pins come out on the LED side |
+| Driver on one large aluminium board | Mean Well LDD-…HS, surface mounted | Pins do not go through aluminium. **Going out of production**: marked obsolete at a large seller, none in stock (25 December 2026) |
+| Joints J41 to J44 | Pin strip and socket strip, 2 x 8, 2.54 mm, right angle: pins 6 mm long, socket 8.5 mm deep | Common sizes from many makers, drawn after KiCad's own library. Nobody has plugged two of these boards together yet |
 | Controller | Raspberry Pi Pico 2 W on two surface-mounted socket strips of 16 ([data sheet](https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf)) | Easy to change. Its last four pins a side, and the aerial, stand out over the edge |
 | Supply up to 24 V | Two DC jacks, 5.5 × 2.1 mm ([PJ-036AH-SMT-TR](https://www.sameskydevices.com/product/resource/pj-036ah-smt-tr.pdf)) and 5.5 × 2.5 mm ([PJ-036BH-SMT-TR](https://www.sameskydevices.com/product/resource/pj-036bh-smt-tr.pdf)), four Schottky diodes, a 5 V converter ([TSR 0.5-2450SM](https://www.tracopower.com/products/tsr0.5sm.pdf)) | Old laptop supplies: either polarity, 5 A at most. The second jack is fed through the switch of the first: a plug in J1 cuts J2 off |
 | Supply above 24 V | Terminals, and a 5 V converter for 9 to 72 V ([R-78HB5.0-0.5](https://recom-power.com/pdf/Innoline/R-78HB-0.5.pdf)). The one large board on aluminium takes 5 V, 0.5 A from outside instead | For lamps of more than about 100 W: one supply for all of it |
@@ -67,8 +70,8 @@ Prices are from PCBWay's calculator on 25 December 2026, the smallest order, wit
 ## Things to know
 
 - **The supply voltage in the design is the lowest one the lamp will get.** Strings are made short enough for it: at least 4 V are
-  left for the diodes and the driver. A lamp made for 19 V also runs on 24 V; on 12 V its strings stay dark or dim. Below
-  10 V the drivers do not start, so 5 V is not enough, and neither is a USB port: that feeds the Pico alone.
+  left for the driver, and 1.2 V for the diodes behind the round plugs. A lamp made for 19 V also runs on 24 V; on 12 V its strings stay dark or dim. Below
+  about 12 V at the plug the drivers do not start, so 5 V is not enough, and neither is a USB port: that feeds the Pico alone.
 - **A laptop supply has its own limit.** The page gives the current with all LEDs full; the supply must give that. Plugs of other
   sizes, and supplies that ask for a signal from the computer, need an adapter.
 - **A higher voltage makes a smaller controller board:** longer strings, fewer drivers.

@@ -32,7 +32,7 @@ function joined(d, list, name) {
   const p = d.panels, seen = new Set();
   assert.deepEqual(list.flatMap(b => b.places).sort((a, b) => a - b), p.list.map((_, i) => i + 1), `${name}: every board made`);
   for (const b of list) {
-    const leds = b.parts.filter(q => q.kind === 'led'), many = p.list.length > 1, ribbon = b.parts.filter(q => q.kind === 'idc');
+    const leds = b.parts.filter(q => q.kind === 'led'), many = p.list.length > 1, joints = b.parts.filter(q => q.joins);
     assert.ok(b.parts.every(q => ['led', 'hole'].includes(q.kind) ? !q.back : q.back), 'LEDs below, the rest above');
     for (const k of b.places) {                              // mirrored: the plan's right is the board's left
       const mine = d.leds.map((l, i) => ({ ...l, i })).filter(l => l.cluster === k), x = b.line.map(q => q[0]), y = b.line.map(q => q[1]), o = p.list[k - 1].line, right = Math.max(...o.map(q => q[0])), back = Math.max(...o.map(q => q[1]));
@@ -41,12 +41,19 @@ function joined(d, list, name) {
     }
     for (const s of b.strings) { let net = `${s}+`, n = 0; for (;;) { const q = leds.find(l => l.nets[2] === net); if (!q) break; net = q.nets[1]; n++; } assert.equal(net, `${s}-`); assert.ok(n > 0); }
     assert.equal(b.parts.filter(q => q.kind === 'nldd').length, b.strings.length);
-    assert.equal(ribbon.length, many ? 2 : 0); if (many) assert.deepEqual(ribbon[0].nets, ribbon[1].nets);
-    if (many) d.channels.forEach((_, i) => assert.equal(ribbon[0].nets[9 + i], `DIM${i + 1}`, 'the same wire on every board'));
+    assert.equal(joints.length > 0, many);
     d.channels.forEach((_, i) => assert.ok(b.parts.some(q => q.kind === 'r' && q.nets[1] === `DIM${i + 1}` && q.nets[2] === 'GND' && !q.only), 'dark without a signal'));
     assert.equal(b.parts.some(q => q.kind === 'pico'), b.places.includes(p.master + 1));
     for (const g of p.groups) if (b.places.includes(g.feed + 1) && !b.plug) assert.ok(b.parts.some(q => q.kind === 'screw' && q.nets[1] === 'IN1'), 'terminals where the supply comes');
     if (b.pieces > 1) assert.equal(b.parts.find(q => q.kind === 'pico')?.only, b.panel.master ? 'master' : undefined);
+  }
+  // plugged together, every pin of a joint meets the same net, and the edges are a millimetre apart
+  const spot = (k, q, n) => { const b = list.find(l => l.places.includes(k + 1)), t = p.types[p.list[k].type], [x, y] = B.padAt(q, n); return [(p.list[k].at[0] + t.w) * 10 - (x - Math.min(...b.line.map(v => v[0]))), (p.list[k].at[1] + t.h) * 10 - (y - Math.min(...b.line.map(v => v[1])))]; };
+  for (const l of p.links) {
+    const part = (k, side) => list.find(b => b.places.includes(k + 1)).parts.find(q => q.joins === side), across = l.side === 'right' ? 1 : 0, a = part(l.from, l.side), b = part(l.to, { right: 'left', front: 'back' }[l.side]); let met = 0;
+    assert.equal(a.kind + b.kind, 'stripsock');
+    for (let n = 1; n <= 16; n++) for (let m = 1; m <= 16; m++) if ((n - m) % 2 === 0) { const u = spot(l.from, a, n), v = spot(l.to, b, m); if (Math.abs(u[across] - v[across]) < 0.1) { met++; assert.equal(a.nets[n], b.nets[m], `${name}: pin ${n} into ${m}`); assert.ok(Math.abs(Math.abs(u[1 - across] - v[1 - across]) - (n % 2 ? 2 : 0) * 2.54 - (4.9 + 10.9 + 1 - 2.54)) < 0.1, `${name}: how far apart ${Math.abs(u[1 - across] - v[1 - across])}`); } }
+    assert.equal(met, 16); const has = Object.values(a.nets); assert.equal(has.filter(q => q === 'VIN').length, 4); d.channels.forEach((_, i) => assert.ok(has.includes(`DIM${i + 1}`)));
   }
   assert.equal(seen.size, d.leds.length);
 }
@@ -120,4 +127,4 @@ for (const [name, input] of Object.entries(lamps)) {
 await assert.rejects(K.open('x.json', new TextEncoder().encode('{"tnk":1}')), /not a part/);
 await assert.rejects(K.open('x.kicad_pcb', new TextEncoder().encode('(kicad_pcb (version 1))')), /not made by LedCraft/);
 assert.throws(() => E.design({ tank: { shape: 'star' } }), /no shape/);
-assert.ok(B.boards(E.design({ ...lamps.sheet, drive: { supply: 5, driver: 'pwm' } }))[0].notes.some(n => /9 V/.test(n.text)), 'five volts are too few');
+assert.ok(B.boards(E.design({ ...lamps.sheet, drive: { supply: 5, driver: 'pwm' } }))[0].notes.some(n => /10 V/.test(n.text)), 'five volts are too few');

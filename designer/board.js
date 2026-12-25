@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // From a design to circuit boards, in one of three ways (board.build):
-//   panels ordinary boards that cover the tank, two layers on FR-4, joined by flat cables: LEDs on the side that looks down,
+//   panels ordinary boards that cover the tank, two layers on FR-4, that plug into each other: LEDs on the side that looks down,
 //          everything else on the upper side, dry and out of the light
 //   tiles  a small LED board, the same for every cluster: one copper layer on aluminium, drawn here to the last track; and
 //          a controller board, two layers on ordinary FR-4: supply, drivers, the Pico, the thermometers
@@ -10,7 +10,7 @@
 // The LEDs look down into the water, so an LED board is the plan's mirror image: what is on the plan's right is on its left.
 import { TILE, sensors, toEdge, inside } from './engine.js';
 import { MODULE } from './data.js';
-import { CABLE } from './panels.js';
+import { LINK } from './panels.js';
 import { modelOf, models } from './models.js';
 
 const OLD = [300, 350, 500, 600, 700, 1000];                  // mA: the makes of the surface-mounted module, for the board on aluminium
@@ -32,6 +32,7 @@ for (let i = 0; i < 12; i++) if (i < 5 || i > 7) {
 }
 // Its successor stands on pins of 0.6 mm: rows 15.24 apart, the first pin 2.06 from the case's end; the maker lets a pin be 0.5 mm off
 const NLDD = [[1, 0], [2, 1], [11, 10], [12, 11], [13, 11, 1], [14, 10, 1], [22, 2, 1], [23, 1, 1], [24, 0, 1]].map(([n, i, up]) => pad(n, 2.54 * i - 13.97, up ? -7.62 : 7.62, 1.9, 1.9, { thru: 1.1 }));
+const SIDE = Array.from({ length: 16 }, (_, i) => pad(i + 1, -8.89 + 2.54 * (i >> 1), i % 2 ? 1.27 : -1.27, 1.7, 1.7, { thru: 1 }));
 // The Pico on two surface-mounted socket strips of 16: its last four pins on each side, and the aerial, stand out over the edge
 const PICO = [];
 for (let i = 0; i < 16; i++) { const y = 2.54 * i, s = i % 2 ? 1.65 : -1.65; PICO.push(pad(1 + i, -8.89 + s, y, 1.9, 1), pad(40 - i, 8.89 + s, y, 1.9, 1)); }
@@ -60,7 +61,9 @@ export const PRINTS = {
   ui: { name: 'Box_header_2x5_P2.54', pads: Array.from({ length: 10 }, (_, i) => pad(i + 1, -5.08 + 2.54 * (i >> 1), i % 2 ? -1.27 : 1.27, 1.7, 1.7, { thru: 1 })), body: [-10.4, -4.5, 10.4, 4.5], room: [-11.2, -6, 11.2, 6], high: 9.2 },
   fet: { name: 'SOT-23', pads: [pad(1, -1.1, -0.95, 1.2, 0.7), pad(2, -1.1, 0.95, 1.2, 0.7), pad(3, 1.1, 0, 1.2, 0.7)], body: [-0.65, -1.5, 0.65, 1.5], room: [-3.2, -1.9, 2.1, 1.9], high: 1.1 },
   tsr: { name: 'TSR_0.5_SM', pads: TSR, body: [-4.8, -7.65, 4.8, 7.65], room: [-8.4, -8, 8.4, 8], high: 9.3 },
-  idc: { name: 'Box_header_2x8_P2.54', pads: Array.from({ length: 16 }, (_, i) => pad(i + 1, -8.89 + 2.54 * (i >> 1), i % 2 ? -1.27 : 1.27, 1.7, 1.7, { thru: 1 })), body: [-14.2, -4.5, 14.2, 4.5], room: [-15, -6, 15, 6], high: 9.2 },
+// strips that join two boards edge to edge, bent to the side: y = 0 between their two rows of pins, the board's edge at `front`
+  strip: { name: 'Pin_strip_2x8_to_the_side', pads: SIDE, body: [-10.16, 2.77, 10.16, 5.31], room: [-10.7, -2.6, 10.7, 4.9], high: 5.1, front: 4.9 },
+  sock: { name: 'Socket_strip_2x8_to_the_side', pads: SIDE, body: [-10.16, 2.79, 10.16, 11.3], room: [-10.7, -2.6, 10.7, 10.9], high: 5.1, front: 10.9 },
   c12: { name: 'C_1206', pads: two(1.5, 1.2, 1.8), body: [-1.6, -0.8, 1.6, 0.8], room: [-3.6, -1.2, 3.6, 1.2], high: 1.8 },
   led: { name: 'LED_3535', pads: LED, body: [-1.75, -1.75, 1.75, 1.75], room: [-2.3, -3.6, 2.3, 3.6], high: 2 },
   ldd: { name: 'LDD-HS', pads: LDD, body: [-15.9, -10.15, 15.9, 10.15], room: [-16.4, -13.6, 16.4, 16.4], high: 11.4 },
@@ -73,7 +76,7 @@ export const PRINTS = {
   hole: { name: 'M3_hole', pads: [pad('', 0, 0, 3.2, 3.2, { hole: true })], body: [-3, -3, 3, 3], room: [-3.6, -3.6, 3.6, 3.6], high: 3 },
 };
 const drives = kind => kind === 'ldd' || kind === 'nldd';       // the driver modules
-const THRU = ['nldd', 'screw', 'pin2', 'idc', 'sip', 'fan', 'ui'];
+const THRU = ['nldd', 'screw', 'pin2', 'strip', 'sock', 'sip', 'fan', 'ui'];
 // A part on the board's lower side in KiCad's way: turned over about its x axis
 const flat = b => [b[0], -b[3], b[2], -b[1]], over = {};
 const shape = (kind, back) => !back ? PRINTS[kind] : over[kind] ??= { ...PRINTS[kind], pads: PRINTS[kind].pads.map(p => ({ ...p, y: -p.y })), body: flat(PRINTS[kind].body), room: flat(PRINTS[kind].room) };
@@ -95,7 +98,7 @@ export function boards(d) {
   if (d.panels) return d.panels.types.map((t, i, all) => {
     const has = k => t.boards.includes(k), many = d.panels.list.length > 1, groups = d.panels.groups, feeds = groups.filter(g => has(g.feed));
     const sub = { ...d, leds: t.leds, strings: t.strings, clusters: [[t.w / 2, t.h / 2]] };
-    const panel = { line: t.line, many, master: has(d.panels.master), feed: feeds.length > 0, blows: d.house?.fans.length || 0, fans: (d.house?.fans || []).flatMap(q => t.boards.map(k => [q[0] - d.panels.list[k].at[0], q[1] - d.panels.list[k].at[1]])).filter(q => q[0] > -4.2 && q[0] < t.w + 4.2 && q[1] > -4.2 && q[1] < t.h + 4.2), amps: Math.max(...groups.map(g => g.amps)) * d.drive.supply, some: { master: t.boards.length > 1, feed: t.boards.length > feeds.length } };
+    const panel = { line: t.line, boards: t.boards, joints: many ? t.joints : [], many, master: has(d.panels.master), feed: feeds.length > 0, blows: d.house?.fans.length || 0, fans: (d.house?.fans || []).flatMap(q => t.boards.map(k => [q[0] - d.panels.list[k].at[0], q[1] - d.panels.list[k].at[1]])).filter(q => q[0] > -4.2 && q[0] < t.w + 4.2 && q[1] > -4.2 && q[1] < t.h + 4.2), amps: Math.max(...groups.map(g => g.amps)) * d.drive.supply, some: { master: t.boards.length > 1, feed: t.boards.length > feeds.length } };
     let b; try { b = attempt(sub, mA, { panel }); } catch (e) { if (!e.room) throw e; throw Error(`The parts do not fit the board: ${e.message}. Fewer colours or strings, or larger boards.`); }
     return { id: all.length > 1 ? `board-${'abcdefghijklmnopqrstuvwxyz'[i] || i + 1}` : many ? 'board' : '', title: all.length > 1 ? `Board ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i] || i + 1}` : many ? 'Board' : 'The lamp', pieces: t.boards.length, places: t.boards.map(k => k + 1), metal: false, panel, ...finish(sub, mA, b, i ? [] : notes, i ? () => {} : say) };
   });
@@ -203,6 +206,15 @@ function attempt(d, mA, { edge, size, panel }) {
   if (!best) throw Object.assign(Error(`no room for the ${kind === 'pico' ? 'controller' : 'supply plug'} at an edge`), { room: true });
   return best;
   };
+  // the strips to the neighbours, first of all: their places are given. The same contact, by its place, has the same net on every board
+  const strips = (panel?.joints || []).map(({ side, off, plug, on }) => {
+    const k = plug ? 'strip' : 'sock', X = { left: Math.min(...panel.line.map(q => q[0])), right: Math.max(...panel.line.map(q => q[0])) }[side] ?? off, Y = { front: Math.min(...panel.line.map(q => q[1])), back: Math.max(...panel.line.map(q => q[1])) }[side] ?? off;
+    const out = { left: [1, 0], right: [-1, 0], front: [0, 1], back: [0, -1] }[side], a = [0, 90, 180, 270].find(a => { const t = turn(0, Z, a); return t[0] === out[0] && t[1] === out[1]; }), away = PRINTS[k].front;
+    const p = put(k, { left: 'J41', right: 'J42', front: 'J43', back: 'J44' }[side], 'to the next board', ox - X * 10 - out[0] * away, oy - Y * 10 - out[1] * away, a, {}, { gap: 0.6, joins: side, ...(on.length < panel.boards.length ? { only: 'join', on } : {}) });
+    const i = out[0] ? 1 : 0, low = Math.min(...SIDE.map(g => padAt(p, g.n)[i]));
+    for (const g of SIDE) { const c = Math.round((padAt(p, g.n)[i] - low) / 2.54), near = +g.n % 2 ? 0 : 1, dim = 2 * (c - 4) + near + 1; p.nets[g.n] = c < 2 ? 'VIN' : c < 4 || dim > d.channels.length ? 'GND' : `DIM${dim}`; }
+    return p;
+  });
   const blows = panel?.blows || 0, master = !panel || panel.master, feed = !panel || panel.feed, at = (what, on) => panel && on && panel.some[what] ? { only: what } : {};
   let best = master ? atEdge('pico', 12.4, 40.1, 4, 0.3, () => 0) : null;        // its aerial outside the metal
   const nets = { ...(size && sensors(d) > 1 ? { 14: 'SEL1', 15: 'SEL2', 16: 'SEL3' } : {}), 3: 'GND', 8: 'GND', 13: 'GND', 28: 'GND', 38: 'GND', 33: 'GND', 36: '+3V3', 39: 'VSYS', 31: 'NTC', ...(blows ? { 34: 'FANOFF', 32: 'TACH1', ...(blows > 1 ? { 2: 'TACH2' } : {}) } : {}), ...(panel ? UI_PINS : {}) }, gp = [4, 5, 6, 7, 9, 10, 11, 12];
@@ -228,12 +240,6 @@ function attempt(d, mA, { edge, size, panel }) {
   if ((size || panel) && !plug) {
     if (feed) wires = terminal('J1', `${d.drive.supply} V in`, { 1: 'IN1', 2: 'GND' }, `+${d.drive.supply}V GND`, () => 0, at('feed', true));
   }
-  // the flat cable's two headers, pin for pin alike: one towards each neighbour
-  const cable = [];
-  if (panel?.many) {
-    const wire = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i + 1, i < CABLE.vin ? 'VIN' : i < 8 ? 'GND' : i - 8 < d.channels.length ? `DIM${i - 7}` : 'GND']));
-    [[lo[0], 'J41'], [hi[0], 'J42']].forEach(([x0, ref]) => cable.push(find('idc', ref, 'to the next board', wire, (x, y, a) => Math.abs(x - x0) + 0.3 * Math.abs(y - mid[1]) + (a % 180 ? 0 : 20), { step: 2, gap: 1, edge: 3, more: { title: 'NEXT BOARD' } })));
-  }
   if (size) {
     d.strings.forEach((s, i) => ends.push(terminal(`J${11 + i}`, `string ${s.id}`, { 1: `${s.id}+`, 2: `${s.id}-` }, `+ ${s.id} -`, (x, y) => 0.05 * far([x, y], padAt(pico, 10)))));
     for (let i = 0; i < sums; i++) { const q = atEdge('pin2', 3, 2.2, 0.6, 0.02, (x, y) => 0.8 * far([x, y], padAt(pico, 31))); pins.push(put('pin2', `J${51 + i}`, `thermometer ${i + 1}`, q.x, q.y, q.a, { 1: sums > 1 ? `T${i + 1}` : 'NTC', 2: 'GND' }, { gap: 0.6, title: `T${i + 1}` })); }
@@ -258,7 +264,7 @@ function attempt(d, mA, { edge, size, panel }) {
     find('can', 'C3', `100u ${clamp > 45 ? 63 : 50}V`, { 1: 'VIN', 2: 'GND' }, near, { ...small, gap: 1.5 });
   };
   const mine = { more: at('master', true) };
-  if (!feed) { wires = cable[0]; find('can', 'C3', `100u ${clamp > 45 ? 63 : 50}V`, { 1: 'VIN', 2: 'GND' }, (x, y) => far([x, y], mid), { ...small, gap: 1.5 }); }
+  if (!feed) { wires = strips[0]; find('can', 'C3', `100u ${clamp > 45 ? 63 : 50}V`, { 1: 'VIN', 2: 'GND' }, (x, y) => far([x, y], mid), { ...small, gap: 1.5 }); }
   else if (plug) {                                                     // rectifier: four diodes; then 5 V for the controller
     const near = (x, y) => far([x, y], [jack.x, jack.y]);
     const f1 = find('fuse', 'F1', `${rating} A slow`, { 1: 'IN0', 2: 'IN1' }, (x, y) => far([x, y], padAt(jack, 1)), { ...small, ...mine, gap: 1.5 });
@@ -284,7 +290,7 @@ function attempt(d, mA, { edge, size, panel }) {
     find(size || panel ? 'nldd' : 'ldd', `U${k + 1}`, size || panel ? `NLDD-${mA}H` : `LDD-${mA}HS`, n, (x, y, a) => { const p = turn(13.97, -row * Z, a), q = turn(13.97, row * Z, a), v = turn(-13.97, -row * Z, a); return far([x + p[0], y + p[1]], first) + far([x + q[0], y + q[1]], last) + 0.15 * far([x + v[0], y + v[1]], [wires.x, wires.y]); }, { step: size ? 2 : step, gap: size ? 1.5 : panel ? 2.5 : 6, edge: 2.5 });
   });
   // small parts by the controller
-  const home = pico ? n => padAt(pico, n) : n => padAt(cable[0], 9), by = (n, extra = 0) => (x, y) => far([x, y], home(n)) + extra;
+  const home = pico ? n => padAt(pico, n) : n => padAt(strips[0], Object.keys(strips[0].nets).find(k => strips[0].nets[k] === 'DIM1')), by = (n, extra = 0) => (x, y) => far([x, y], home(n)) + extra;
   if (master) find('d', D(1), 'Schottky, 1 A, 40 V', { 1: 'VSYS', 2: '+5V' }, (x, y) => far([x, y], padAt(pico, 39)) + 0.3 * far([x, y], [five.x, five.y]), { ...small, ...mine });
   d.channels.forEach((_, i) => find('r', `R${i + 1}`, '10k', { 1: `DIM${i + 1}`, 2: 'GND' }, by(gp[i]), small));
   if (master) find('r', `R${d.channels.length + 1}`, '10k 1%', { 1: '+3V3', 2: 'NTC' }, by(31), { ...small, ...mine });
@@ -368,16 +374,15 @@ export function pcb(d, b, name, input) {
     const at = (dx, dy) => { const [x, y] = spin(dx, dy, (360 - p.a) % 360); return `(at ${f(x)} ${f(y)} 0)`; };
     const r = box(k.body, 0, 0, p.a), under = r[3] + (p.kind === 'led' ? 2.4 : 1.3), shown = !['led', 'ledt', 'hole', 'wire', 'spot'].includes(p.kind);
     const prop = (key, v, layer, hide, where, size = 1) => s.push(`(property ${q(key)} ${q(v)} ${where} (layer ${q(L(layer))}) ${hide ? '(hide yes) ' : ''}(uuid ${local(key)}) (effects (font (size ${size} ${size}) (thickness ${f(size * 0.15)}))${facing}))`);
-    const ref = drives(p.kind) ? at(0, -4) : p.kind === 'screw' ? at(...turn(0, -1.2, p.a)) : p.kind === 'pin2' ? at(...turn(4.2, 0, p.a)) : p.kind === 'pico' ? at(...turn(0, 12, p.a)) : at(0, r[1] - 1.1);
+    const ref = drives(p.kind) ? at(0, -4) : p.kind === 'screw' ? at(...turn(0, -1.2, p.a)) : p.kind === 'pin2' ? at(...turn(4.2, 0, p.a)) : p.joins ? at(...turn(0, -4, p.a)) : p.kind === 'pico' ? at(...turn(0, 12, p.a)) : at(0, r[1] - 1.1);
     prop('Reference', p.ref, shown ? 'F.SilkS' : 'F.Fab', false, drives(p.kind) || p.kind === 'pico' || shown ? ref : at(0, 0), drives(p.kind) ? 2 : 0.9);
     prop('Value', p.value, 'F.Fab', false, at(0, drives(p.kind) ? 4 : 1.2), drives(p.kind) ? 1.5 : 0.6);
     const put = (t, x, y, size) => s.push(`(fp_text user ${q(t)} ${at(x, y)} (layer ${q(L('F.SilkS'))}) (uuid ${local('t' + t + x)}) (effects (font (size ${size} ${size}) (thickness ${f(size * 0.15)}))${facing}))`);
     if (p.kind === 'led') { put(`${p.string}.${p.place}`, 0, p.a % 180 ? r[3] + 1.2 : under + 0.5, 0.9); const [px, py] = turn(-2.7, -1.9, p.a); put('+', px, py, 1.1); }
     if (p.kind === 'ledt') { put('+', ...turn(-2.75, -1.1, p.a), 0.9); }
     if (p.kind === 'spot') put(p.value, 0, p.y > b.hi[1] - 5 ? 2.6 : -2.4, 0.9);
-    if (p.title && ['idc', 'ui', 'fan'].includes(p.kind)) put(p.title, 0, r[3] + 1.6, 1.2);
+    if (p.title && ['ui', 'fan'].includes(p.kind)) put(p.title, 0, r[3] + 1.6, 1.2);
     else if (p.title) put(p.title, ...turn(0, p.kind === 'pin2' ? -2.4 : -6.5, p.a), p.kind === 'pin2' ? 1 : 1.3);
-    if (p.kind === 'idc') put('1', ...turn(-8.89, 3.2, p.a), 1.2);
     if (p.kind === 'ui') put('1', ...turn(-5.08, 3.2, p.a), 1.2);
     if (p.kind === 'fan') put('GND', ...turn(-3.81, -4.4, p.a), 0.8);
     if (p.kind === 'can') put('+', ...turn(-6.8, -2, p.a), 1.3);
@@ -475,7 +480,7 @@ export function schematic(d, b, name, symbols) {
     else if (kind === 'fan') { l = [1, 2, 3, 4]; }
     else if (kind === 'fet') { l = [1]; r = [3, 2]; }
     else if (kind === 'ui') { l = [1, 3, 5, 7, 9]; r = [2, 4, 6, 8, 10]; }
-    else if (kind === 'idc') { l = nums.filter(n => n < 9); r = nums.filter(n => n > 8); }
+    else if (kind === 'strip' || kind === 'sock') { l = nums.filter(n => n < 9); r = nums.filter(n => n > 8); }
     else if (kind === 'spot') { r = [1]; }
     else if (kind !== 'hole') { l = [1]; r = [2]; }
     const rows = Math.max(l.length, r.length, 1), w = lit || rows === 1 ? G : 4 * G, top = (rows - 1) * G / 2, y0 = Math.round(top / G) * G, pins = {};
@@ -535,7 +540,7 @@ export function bom(d, b) {
   const rows = new Map(), split = b.parts.some(p => p.only);
   for (const p of b.parts) {
     if (['hole', 'wire', 'spot'].includes(p.kind)) continue;
-    const what = p.kind === 'fuse' ? `Fuse holder for a NANO2 size fuse (Littelfuse 154 series) with a fuse of ${p.value}, rated above the supply's voltage` : p.kind === 'smc' && p.value.startsWith('SMCJ') ? `${p.value}, transient voltage suppressor, one direction` : p.kind === 'can' ? `${p.value} electrolytic capacitor, 105 °C, 8 x 10.5 mm` : p.kind === 'screw' ? 'Screw terminal, 2 poles, 5.08 mm, 10 A or more' : p.kind === 'idc' ? 'Box header, 2 x 8 pins, 2.54 mm, straight, for a 16-way flat cable' : p.kind === 'ui' ? 'Box header, 2 x 5 pins, 2.54 mm, straight; for a control panel later, may be left out' : p.kind === 'fan' ? 'Fan header, 4 pins, 2.54 mm, with a guide (Molex 47053-1000 or alike)' : p.kind === 'sip' ? 'RECOM R-78HB5.0-0.5, 5 V 0.5 A converter from 9 to 72 V, upright' : p.kind === 'fet' ? '2N7002 transistor, SOT-23' : p.kind === 'pin2' ? 'Pin header, 2 pins, 2.54 mm' : p.kind === 'ic' ? '74HC4051 analog switch, SO-16' : p.kind === 'led' || p.kind === 'ledt' ? `${p.value}, 3535 size with a heat pad, ${b.mA} mA or more` : drives(p.kind) ? `Mean Well ${p.value} LED driver module` : p.kind === 'jack' ? `DC jack for a ${p.size.replace('x', ' x ')} mm plug, surface mounted, 24 V 5 A: ${p.ref === 'J1' ? 'PJ-036AH-SMT-TR' : 'PJ-036BH-SMT-TR'}` : p.kind === 'tsr' ? `Traco Power ${p.value}, 5 V 0.5 A converter` : p.value, on = p.only ? { master: 'the board with the controller only', feed: 'boards with supply wires only' }[p.only] : '', key = PRINTS[p.kind].name + what + on;
+    const what = p.kind === 'fuse' ? `Fuse holder for a NANO2 size fuse (Littelfuse 154 series) with a fuse of ${p.value}, rated above the supply's voltage` : p.kind === 'smc' && p.value.startsWith('SMCJ') ? `${p.value}, transient voltage suppressor, one direction` : p.kind === 'can' ? `${p.value} electrolytic capacitor, 105 °C, 8 x 10.5 mm` : p.kind === 'screw' ? 'Screw terminal, 2 poles, 5.08 mm, 10 A or more' : p.kind === 'strip' ? 'Pin strip, 2 x 8, 2.54 mm, bent to the side (right angle), pins 6 mm long' : p.kind === 'sock' ? 'Socket strip, 2 x 8, 2.54 mm, bent to the side (right angle), body 8.5 mm deep' : p.kind === 'ui' ? 'Box header, 2 x 5 pins, 2.54 mm, straight; for a control panel later, may be left out' : p.kind === 'fan' ? 'Fan header, 4 pins, 2.54 mm, with a guide (Molex 47053-1000 or alike)' : p.kind === 'sip' ? 'RECOM R-78HB5.0-0.5, 5 V 0.5 A converter from 9 to 72 V, upright' : p.kind === 'fet' ? '2N7002 transistor, SOT-23' : p.kind === 'pin2' ? 'Pin header, 2 pins, 2.54 mm' : p.kind === 'ic' ? '74HC4051 analog switch, SO-16' : p.kind === 'led' || p.kind === 'ledt' ? `${p.value}, 3535 size with a heat pad, ${b.mA} mA or more` : drives(p.kind) ? `Mean Well ${p.value} LED driver module` : p.kind === 'jack' ? `DC jack for a ${p.size.replace('x', ' x ')} mm plug, surface mounted, 24 V 5 A: ${p.ref === 'J1' ? 'PJ-036AH-SMT-TR' : 'PJ-036BH-SMT-TR'}` : p.kind === 'tsr' ? `Traco Power ${p.value}, 5 V 0.5 A converter` : p.value, on = p.only ? { master: 'the board with the controller only', feed: 'boards with supply wires only', join: `board ${p.on?.map(i => i + 1).join(', ')} only` }[p.only] : '', key = PRINTS[p.kind].name + what + on;
     if (!rows.has(key)) rows.set(key, { what, on, print: PRINTS[p.kind].name, refs: [] });
     rows.get(key).refs.push(p.ref);
   }

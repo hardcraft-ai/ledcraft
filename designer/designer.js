@@ -227,7 +227,7 @@ function words() {
   const n = d.clusters.length, t = d.tile;            // what the whole lamp is made of: the board shown below is one of these
   const p = d.panels, mm = q => `${Math.round(q.w * 10)} × ${Math.round(q.h * 10)} mm`;
   document.querySelectorAll('.sheets').forEach(e => { e.hidden = !p; }); document.querySelectorAll('.clustered').forEach(e => { e.hidden = !!p; });
-  $('boardsum').textContent = p ? p.list.length > 1 ? `${p.list.length} boards over the tank, numbered in "From above" and joined by flat cables: ${p.types.map(q => `${q.boards.length > 1 ? `${q.boards.length} of ` : ''}${mm(q)}`).join(', ')}` : `one board over the tank, ${mm(p.types[0])}` : t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
+  $('boardsum').textContent = p ? p.list.length > 1 ? `${p.list.length} boards over the tank, numbered in "From above", that plug into each other: ${p.types.map(q => `${q.boards.length > 1 ? `${q.boards.length} of ` : ''}${mm(q)}`).join(', ')}` : `one board over the tank, ${mm(p.types[0])}` : t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
   const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];
   $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
   const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : d.panels ? 'Board' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
@@ -388,7 +388,7 @@ function wait(on) {
     `This lamp: ${d.leds.length} LEDs in ${d.strings.length} strings, one driver each.`,
     'The router lays every net, then takes up those in each other\'s way and lays them anew.',
     `At the target depth: ${f.mean.toFixed(0)} µmol/m²/s on average, ${Math.round(100 * f.min / f.mean)} % of it at the darkest place.`,
-    ...(d.panels?.list.length > 1 ? [`${d.panels.list.length} boards hang over the tank, joined by ready-made flat cables.`] : []),
+    ...(d.panels?.list.length > 1 ? [`${d.panels.list.length} boards hang over the tank, and plug into each other.`] : []),
     'All of this happens on your own device: nothing is sent anywhere.',
   ];
   waitTick(); pause.timer = setInterval(waitTick, 500);
@@ -486,13 +486,13 @@ const heads = (...names) => { const tr = document.createElement('tr'); for (cons
 const rowsOf = (title, rows, total) => rows ? [heads(title, 'Price'), ...rows.map(r => { const tr = row(r.what + (r.count > 1 ? `, ${r.count}` : ''), C.range(r)); if (r.by === 'guess') { tr.className = 'guess'; tr.title = 'Our guess: no seller was asked'; tr.cells[1].textContent = '~ ' + tr.cells[1].textContent; } return tr; }), Object.assign(row('Together', C.range(total)), { className: 'best' })] : [];
 function money() {
   const o = d.order, c = C.cost(d);
+  document.querySelector('.soldered').hidden = o.solder === 'self';
   $('where').textContent = c?.total ? `about ${C.range(c.total)}` : '';
   if (stage !== 4) return;
   $('costtotal').textContent = c?.total ? C.range(c.total) : c ? C.NO_TOTAL : 'Prices are worked out for boards over the tank only';
   $('costwhat').textContent = c?.total ? `${o.lamps > 1 ? `${o.lamps} lamps, ${C.range(c.each)} each; ` : ''}tax of ${o.tax} % included, boards from ${c.best.name}` : '';
   $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 3.';
   for (const id of ['fabs', 'sizes', 'makes', 'houserows', 'camerarows', 'partrows']) $(id).replaceChildren();
-  $('driversnote').textContent = c ? C.DRIVERS_GOING : '';
   if (!c) return;
   const link = f => { const a = document.createElement('a'); a.href = f.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = f.name; const s = document.createElement('span'); s.append(a, `, ${f.from}`); return s; };
   $('fabs').replaceChildren(heads('Maker', 'Boards', 'Soldering', 'Shipping', 'Together', ''), ...c.fabs.map(f => { const g = w => { const r = f.rows?.find(q => q.what === w); return r ? r.high ? C.range(r) : '€0' : '–'; }, tr = row(link(f), g('Boards'), g('Soldering'), g('Shipping'), f.total ? C.range(f.total) : '–', f.why || f.notes.join('; ')); ['', 'Boards', 'Soldering', 'Shipping', 'Together'].forEach((n, i) => { tr.cells[i].dataset.name = n; }); if (f === c.best) tr.className = 'best'; return tr; }));

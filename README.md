@@ -29,7 +29,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 - **LEDs you choose.** Counts, colours and current are yours to change; put the figures of the part you buy in the
   design file and everything follows.
 - **The circuit boards too, no wiring.** Ordinary two-layer boards cover the tank, none larger than the size you give (570 × 470 mm to
-  start with), and join with ready-made flat cables. The LEDs are at their right places on the lower side, the drivers and the Pico
+  start with), and plug into each other edge to edge. The LEDs are at their right places on the lower side, the drivers and the Pico
   above. Routed in front of you with [PCBCraft](https://hardcraft.ai/pcbcraft/)'s engine, shown in its 3D view, taken along as KiCad projects
   with 3D models. Two other ways to build are there: [hw/README.md](hw/README.md).
 - **A lamp, not only boards.** A frame of oak or aluminium, a lid of aluminium or plywood, a clear shield, one quiet fan, on legs
@@ -60,7 +60,7 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
 | Housing (`designer/housing.js`) | Sizes, saw list and drawings made from the design; the drilled holes are tested against the boards. Heat, weight and air worked out. **Not built.** |
 | Picture of the finished lamp (`designer/scene.js`, `designer/life.js`) | To look at: colours and brightness are made for the eye, the figures are in the other views. The animals and plants are drawn by the program, of no particular tank. |
 | Prices (`designer/cost.js`) | Rows are marked as read from a maker or seller, or as our guess: [docs/basis.md](docs/basis.md#prices). Nothing has been ordered. |
-| Driver modules | **The kind the boards are made for is going out of production.** Look for them before you order boards. |
+| Driver modules | The boards take the NLDD-H, which was sold and in stock on 25 December 2026. Only the build on one large aluminium board still needs its predecessor, which is going out of production. |
 | AI skills (`skill/`) | First versions. |
 
 ## Use it from the command line
