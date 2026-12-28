@@ -24,7 +24,9 @@ water, and the settings of the controller, a Raspberry Pi Pico with Wi-Fi, Bluet
   water, each colour by itself: red is lost first in clear water, blue in yellowed water.
 - **Salt or fresh.** Starting points for stony and soft corals, for easy and demanding plants, and for fish alone: the
   mix of colours, the amount, the length of the day, and a slow start for animals new to the lamp.
-- **Four steps.** Your tank and wishes, the light and its LEDs, the boards made, what it costs.
+- **Five steps.** Your tank and wishes, the light and its LEDs, the boards made, what it costs, the finished lamp.
+- **Standard or Expert.** Standard asks a few plain things, such as how bright and how deep, and works out the LEDs, their colours and the
+  boards. Expert shows every figure: PAR, spectrum, lens, current, heat. The design is the same, and one can change over at any time.
 - **See it first.** The finished lamp on your tank, with corals or plants and fish in its light at any hour. The tank in three dimensions, the light from above at any depth, the whole day played through.
 - **LEDs you choose.** Counts, colours and current are yours to change; put the figures of the part you buy in the
   design file and everything follows.

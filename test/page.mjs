@@ -41,6 +41,23 @@ try {
   await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Object.defineProperty(MessageEvent.prototype, "source", { get: () => ({}) })' });
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/designer/` }); await rest(1500);
   for (let i = 0; i < 300 && !(await run('!!window.ledcraft?.whole?.world || document.getElementById("whole")?.hidden')); i++) await rest(200);
+  // Standard is what one meets first: no LEDs, spectra or PAR to decide on, and what an expert has set is told of
+  {
+    const seen = s => run(`[...document.querySelectorAll(${JSON.stringify(s)})].some(e => e.getClientRects().length)`), to = n => run(`document.querySelector('[data-go="${n}"]').click()`), use = m => run(`document.querySelector('#modes [data-mode=${m}]').click()`);
+    assert.equal(await seen('[data-at="target.par"]'), false); await to(2);
+    assert.deepEqual([await seen('#bright'), await seen('#mix'), await seen('#spec'), await seen('#deep'), await seen('#plan'), await seen('[data-at="drive.mA"]'), await seen('#own')], [true, false, false, false, false, false, false]);
+    assert.doesNotMatch(await run('document.body.innerText'), /µmol|PAR\b|spectr/i, 'plain words');
+    const n = await fact(0); await set('#bright', '1.4'); assert.equal((await design()).target.par, 140); assert.notEqual(await fact(0), n, 'more light, more LEDs');
+    await set('#bright', '1'); assert.equal((await design()).target.par, undefined); assert.equal(await fact(0), n);
+    await set('#reach', '1'); assert.equal((await design()).target.depth, 50); await set('[data-at="tank.water"]', '60'); assert.equal((await design()).target.depth, 60, 'the bottom stays the bottom');
+    await set('#reach', '0.5'); assert.equal((await design()).target.depth, 30); await set('[data-at="tank.water"]', '50'); assert.equal((await design()).target.depth, 25);
+    await use('expert'); assert.deepEqual([await seen('#bright'), await seen('#mix'), await seen('#spec'), await seen('#plan')], [false, true, true, true]);
+    await set('fieldset[data-for=expert] [data-at="lamp.beam"]', '60'); await use('standard'); assert.ok(await seen('#own')); assert.match(await run('document.getElementById("ownwhat").textContent'), /: lens\.$/); assert.equal((await design()).lamp.beam, 60, 'changing over changes nothing');
+    await run('document.getElementById("ownless").click()'); assert.equal((await design()).lamp.beam, undefined); assert.equal(await seen('#own'), false); assert.equal(await fact(0), n);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
+    for (const k of [1, 2, 3, 4, 5]) { await to(k); await rest(200); assert.ok(await run('document.documentElement.scrollWidth <= innerWidth'), `nothing runs over the side in step ${k}, Standard`); assert.doesNotMatch(await run('document.body.innerText'), /µmol|mol\/m|PAR\b|spectr/i, `plain words in step ${k}`); }
+    await send('Emulation.clearDeviceMetricsOverride'); await use('expert'); await to(1);
+  }
   const before = await fact(0);
   assert.match(before, /^\d+ in \d+$/);
   await set('#preset', 'planted-high');

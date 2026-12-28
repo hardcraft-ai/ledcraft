@@ -38,6 +38,7 @@ function fill() {
   for (const p of ['width', 'depth_front_back']) form.querySelector(`[data-at="tank.${p}"]`).disabled = !!input.tank?.outline;
   $('backwidth').hidden = !!input.tank?.outline || d.tank.shape !== 'trapezoid';
   $('auto').hidden = !input.counts && !input.positions;
+  plainly();
   $('depth').max = d.tank.water; $('depth').value = showDepth; $('minute').value = minute;
   if (!$('mix').contains(document.activeElement)) {
     const all = Object.values(d.target.mix).reduce((a, b) => a + b, 0) || 1;
@@ -200,7 +201,7 @@ function drawDay() {
   f.now = S(f.svg, 'line', { y1: f.T, y2: f.h - f.B, stroke: '#176f41', 'stroke-width': 2 });
   hover(f, x => { const m = Math.max(0, Math.min(1439, Math.round(x))), l = E.levelsAt(d, m); return `${E.clock(m)}\n` + d.channels.map(c => `${d.set[c].name}  ${l[c].toFixed(1)} %`).join('\n'); });
   f.svg.onclick = e => { minute = Math.max(0, Math.min(1439, Math.round(f.back(e.clientX - f.svg.getBoundingClientRect().left)))); $('minute').value = minute; drawNow(); };
-  $('daywhat').textContent = `${d.target.hours} h from half light to half light, ${d.dli.toFixed(1)} mol/m² a day at ${d.target.depth} cm`;
+  $('daywhat').textContent = `${d.target.hours} h from half light to half light` + (mode === 'expert' ? `, ${d.dli.toFixed(1)} mol/m² a day at ${d.target.depth} cm` : '');
 }
 function drawDeep() {
   const at = Array.from({ length: 12 }, (_, i) => Math.round(d.tank.water * i / 11)), rows = at.map(z => { const p = light(z, d.peak); return { z, min: Math.min(...p), max: Math.max(...p), mean: p.reduce((a, b) => a + b, 0) / p.length }; });
@@ -229,7 +230,9 @@ function words() {
   const p = d.panels, mm = q => `${Math.round(q.w * 10)} × ${Math.round(q.h * 10)} mm`;
   document.querySelectorAll('.sheets').forEach(e => { e.hidden = !p; }); document.querySelectorAll('.clustered').forEach(e => { e.hidden = !!p; });
   $('boardsum').textContent = p ? p.list.length > 1 ? `${p.list.length} boards over the tank, numbered in "From above", that plug into each other: ${p.types.map(q => `${q.boards.length > 1 ? `${q.boards.length} of ` : ''}${mm(q)}`).join(', ')}` : `one board over the tank, ${mm(p.types[0])}` : t ? `${n} LED board${n > 1 ? 's' : ''} of ${Math.round(2 * t.half)} × ${Math.round(2 * t.tall)} mm ${n > 1 ? 'spread over the tank, where "From above" shows them' : 'over the tank'}, and one controller board that they are wired to` : 'one board with everything on it, as wide as the LEDs reach';
-  const notes = d.notes.length ? d.notes : [{ level: 'good', text: 'Nothing stands out.' }];
+  const told = mode === 'standard' ? d.notes.filter(n => n.plain || n.level === 'bad') : d.notes, rest = d.notes.length - told.length;
+  const notes = told.length ? told : [{ level: 'good', text: 'Nothing stands out.' }];
+  $('more').hidden = !rest; $('moremany').textContent = `${rest} more note${rest > 1 ? 's' : ''} for those who know LEDs.`;
   $('notes').replaceChildren(...notes.map(n => Object.assign(document.createElement('li'), { className: n.level, textContent: n.text })));
   const head = document.createElement('tr'); for (const t of ['String', 'Channel', 'LEDs', 'Volts', d.tile ? 'Through boards' : d.panels ? 'Board' : 'mA']) head.append(Object.assign(document.createElement('th'), { textContent: t }));
   $('strings').replaceChildren(head, ...d.strings.map(s => { const tr = document.createElement('tr'); tr.append(cell(dot(d.set[s.channel]), s.id), cell(`${d.channels.indexOf(s.channel) + 1}`), cell(`${s.leds}`), cell(s.volts.toFixed(1)), cell(d.tile || d.panels ? s.clusters.join(' → ') : `${s.mA}`)); return tr; }));
@@ -266,6 +269,10 @@ form.addEventListener('input', e => {
   } else if (el.id === 'shape') {
     delete input.positions;
     if (el.value === 'own') put('tank.outline', structuredClone(d.tank.outline)); else { put('tank.outline', null); put('tank.back', null); put('tank.shape', el.value); }
+  } else if (el.id === 'bright') {
+    if (el.value) put('target.par', +el.value === 1 ? null : Math.round(PRESETS[d.preset].par * el.value));
+  } else if (el.id === 'reach') {
+    if (el.value) put('target.depth', Math.round(d.tank.water * el.value));
   } else if (el.id === 'add') {
     if (!el.value) return;
     const all = Object.values(d.target.mix).reduce((a, b) => a + b, 0) || 1;
@@ -275,11 +282,12 @@ form.addEventListener('input', e => {
     if (el.dataset.kind === 'counts') input.counts = { ...d.counts, [el.dataset.led]: el.valueAsNumber };
     else { put('target.mix', { ...Object.fromEntries([...$('mix').querySelectorAll('[data-kind=mix]')].map(i => [i.dataset.led, i.valueAsNumber || 0])) }); if (el.valueAsNumber === 0 && input.counts) delete input.counts[el.dataset.led]; }
   } else return;
-  clearTimeout(waiting); waiting = setTimeout(() => update(el.dataset.at === 'target.depth'), 120);
+  clearTimeout(waiting); waiting = setTimeout(() => update(el.dataset.at === 'target.depth' || el.id === 'reach'), 120);
 });
 // Shallower water than the target: seen to when the number is ready, not at each of its digits
 form.addEventListener('change', e => {
   const v = e.target.valueAsNumber;
+  if (mode === 'standard' && e.target.dataset.at === 'tank.water' && v >= 5 && reach) { put('target.depth', Math.round(v * reach)); clearTimeout(waiting); update(true); return; }      // halfway down stays halfway down
   if (e.target.dataset.at === 'tank.water' && v >= 5 && (input.target?.depth ?? E.DEFAULTS.target.depth) > v) { put('target.depth', Math.round(v / 2)); clearTimeout(waiting); update(true); }
 });
 $('mix').addEventListener('focusout', () => setTimeout(fill));
@@ -474,6 +482,34 @@ document.querySelectorAll('[data-get]').forEach(b => b.onclick = async () => {
   if (kind === 'txt') save(`${name}-lamp.txt`, E.commands(d).join('\n') + '\n', 'text/plain');
   if (kind === 'link') { await navigator.clipboard.writeText(location.href); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); }
 });
+// ---- two ways to use the page. Standard: a few plain choices, the rest worked out. Expert: every figure. The design is the same
+// in both: what an expert has set stays as it is, and is told of
+
+let mode = 'standard', reach = 0.5;
+const BRIGHT = [[0.7, 'Gentle'], [1, 'As recommended'], [1.4, 'Strong']], REACH = [[0.25, 'Near the surface'], [0.5, 'Halfway down'], [1, 'On the bottom']];
+const OWN = { 'target.mix': 'colours of the LEDs', counts: 'number of LEDs', positions: 'places of the LEDs', emitters: 'LED types', 'target.tint': 'yellowness of the water', 'lamp.beam': 'lens', 'lamp.clusters': 'clusters', 'lamp.margin': 'distance from the edge', 'lamp.pitch': 'distance between clusters', 'lamp.emitter_pitch': 'distance between LEDs',
+  'lamp.cover': 'loss in the shield', 'lamp.optics': 'loss in the lens', 'drive.mA': 'current', 'drive.driver': 'driver', 'drive.reserve': 'reserve of light', 'cooling.ambient': 'air round the lamp', 'cooling.limit': 'warmest at the LEDs', 'cooling.sink': 'heatsink', 'board.build': 'way to build the boards', 'board.width': 'width of the boards', 'board.height': 'height of the boards', 'order.assembled': 'boards soldered' };
+const own = () => { const plain = E.complete({ preset: d.preset }); return Object.keys(OWN).filter(p => { const v = get(input, p); return v !== undefined && v !== null && JSON.stringify(v) !== JSON.stringify(get(plain, p)); }); };
+function plainly() {
+  const choose = (id, list, now, other) => { const el = $(id), k = list.find(([f]) => Math.abs(f - now) < 0.02); el.replaceChildren(...(k ? [] : [new Option(other, '')]), ...list.map(([f, t]) => new Option(t, f))); el.value = k ? k[0] : ''; return k?.[0]; };
+  choose('bright', BRIGHT, d.target.par / PRESETS[d.preset].par, 'As set in Expert');
+  // whole centimetres: the nearest place, if it is within one
+  const f = REACH.find(([q]) => Math.abs(q * d.tank.water - d.target.depth) <= 0.5), at = choose('reach', REACH, f ? f[0] : -1, `${d.target.depth} cm down`);
+  if (document.activeElement?.dataset.at !== 'tank.water') reach = at;
+  $('chosen').textContent = `Worked out for you: ${d.leds.length} LEDs in ${d.channels.length} colours, in the shares our starting values give this kind of tank, and about ${d.watts.day.toFixed(0)} W at midday.`;
+  const mine = own(); $('own').hidden = !mine.length; $('ownwhat').textContent = `Set by hand in this design: ${mine.map(p => OWN[p]).join(', ')}.`;
+}
+function use(m, quiet) {
+  mode = m === 'expert' ? 'expert' : 'standard'; document.body.dataset.mode = mode;
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  if (mode === 'standard' && !$('tank').hidden) document.querySelector('[name=look][value=eye]').checked = true;
+  if (quiet) return;
+  try { localStorage.setItem('ledcraft-mode', mode); } catch { /* not kept, then */ }
+  if (d) { fill(); words(); draw(); money(); }
+}
+document.querySelectorAll('[data-mode]').forEach(b => { if (b !== document.body) b.onclick = () => use(b.dataset.mode); });
+$('ownless').onclick = () => { for (const p of own()) put(p, null); update(); };
+
 // ---- the five steps: the tank, the light, the boards, the price, the finished lamp. The page is one; a step shows its part
 
 let stage = 0;
@@ -503,7 +539,7 @@ function money() {
   if (stage !== 4) return;
   $('costtotal').textContent = c?.total ? C.range(c.total) : c ? C.NO_TOTAL : 'Prices are worked out for boards over the tank only';
   $('costwhat').textContent = c?.total ? `${o.lamps > 1 ? `${o.lamps} lamps, ${C.range(c.each)} each; ` : ''}tax of ${o.tax} % included, boards from ${c.best.name}` : '';
-  $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 3.';
+  $('costnote').textContent = c ? `An estimate, not an offer. Board prices follow what the makers' own calculators gave on ${C.READ}; rows with ~ are our guess. Nobody has bought these parts yet: ask the makers with the files below before you decide. We sell nothing and get nothing from them.` : 'Choose "Boards over the tank" in step 3, in Expert.';
   for (const id of ['fabs', 'sizes', 'makes', 'houserows', 'camerarows', 'partrows']) $(id).replaceChildren();
   if (!c) return;
   const link = f => { const a = document.createElement('a'); a.href = f.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = f.name; const s = document.createElement('span'); s.append(a, `, ${f.from}`); return s; };
@@ -522,7 +558,7 @@ function finished() {
   const h = d.house, el = (tag, o, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; };
   const pick = (name, colour, price, on, change) => { const b = el('button', { type: 'button' }, el('i', {}), el('span', { textContent: name }), el('small', { textContent: price })); b.firstChild.style.setProperty('--c', colour); b.setAttribute('aria-pressed', on); b.onclick = () => { for (const [k, v] of Object.entries(change)) put('housing.' + k, v); update(); }; return b; };
   const focus = [...$('finishes').querySelectorAll('button')].indexOf(document.activeElement), b = h && C.built(d);
-  if (!d.panels) $('finishes').replaceChildren(el('p', { className: 'hint', textContent: 'A housing goes round "Boards over the tank": choose them in step 3.' }));
+  if (!d.panels) $('finishes').replaceChildren(el('p', { className: 'hint', textContent: 'A housing goes round "Boards over the tank": choose them in step 3, in Expert.' }));
   else $('finishes').replaceChildren(
     ...Object.entries(FRAMES).filter(([k]) => FINISHES[k]).flatMap(([k, f]) => { const own = h?.frame.kind === k ? d : E.design({ ...input, housing: { ...input.housing, frame: k, finish: null } }); return [el('b', { textContent: `${f.name} frame` }), ...Object.entries(FINISHES[k]).map(([id, s]) => { const p = C.built(own, { ...s, id }); return pick(s.name, s.colour, p ? C.range(p.each) : '', h?.frame.kind === k && h.finish.id === id, { frame: k, finish: id }); })]; }),
     ...(h ? [el('b', { textContent: 'Lid' }), ...Object.entries(LID_FINISHES).flatMap(([k, all]) => Object.entries(all).map(([id, s]) => pick(s.name, s.colour, k === 'plywood' ? 'wood' : 'aluminium', h.lid.kind === k && h.lidFinish.id === id, { lid: k, lid_finish: id })))] : []));
@@ -581,6 +617,7 @@ $('preset').append(...Object.entries(PRESETS).map(([k, p]) => new Option(p.name,
 $('driver').append(...Object.entries(DRIVERS).map(([k, p]) => new Option(p.name, k)));
 const start = () => { try { if (location.hash.length > 1) take(unpack(location.hash.slice(1))); } catch { /* not ours */ } if (!d) { input = {}; update(true); } };
 addEventListener('hashchange', start);
+use(new URLSearchParams(location.search).get('mode') ?? (() => { try { return localStorage.getItem('ledcraft-mode'); } catch { return null; } })(), true);
 go(+new URLSearchParams(location.search).get('step') === 5 ? 5 : 1, true);
 new ResizeObserver(() => { if (d) draw(); }).observe($('views'));
 start();
