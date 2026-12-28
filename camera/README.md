@@ -12,8 +12,8 @@ memory and the speed, that grains show at all in infrared at your distance.
 | | |
 |---|---|
 | Camera | Raspberry Pi Camera Module 3 Wide NoIR (SC0875, sold also as SC1226). Focuses from 5 cm |
-| Computer | Raspberry Pi Zero 2 W: it has a film encoder in hardware. A Pi 4 has one too and is larger; a Pi 5 makes the film in software |
-| Cable | 22 to 15 ways, "standard - mini". **The one in the camera's box does not fit a Zero** (or a Pi 5) |
+| Computer | Raspberry Pi Zero 2 W, or a Raspberry Pi 3 Model B when a Zero is not to be had: the same processor, so both have a film encoder in hardware; the 3 is larger and has twice the memory. A Pi 4 has an encoder too; a Pi 5 makes the film in software |
+| Cable | For a Zero: 22 to 15 ways, "standard - mini". **The one in the camera's box does not fit a Zero** (or a Pi 5). On a Pi 3 or 4 it fits |
 | Memory card | 32 GB, a kind made for cameras |
 | Supply | 5.1 V, 2.5 A, micro-USB |
 | Infrared | LEDs of 850 nm, 100 mA: two in series and 22 Ω (¼ W) from 5 V, two such pairs, about 80 mA each, on one small NPN transistor: base from GPIO17 through 470 Ω. The pin itself cannot feed an LED like this |
