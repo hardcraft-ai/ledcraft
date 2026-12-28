@@ -16,6 +16,13 @@ jobs:
       - run: node test/thermal.mjs
       - run: for f in examples/*.json; do node tools/ledcraft.mjs files $f out/$(basename $f .json) || exit 1; done
       - run: node test/page.mjs
+  camera:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -q --no-install-recommends python3-numpy python3-pil || (sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends python3-numpy python3-pil)
+      - run: /usr/bin/python3 camera/test/test_reefcam.py
+      - run: sh -n camera/install.sh
   firmware:
     runs-on: ubuntu-24.04
     steps:
