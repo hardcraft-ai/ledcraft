@@ -47,6 +47,13 @@ body.over::after { content: "Drop it: ZIP, design or board"; position: fixed; in
 @media (prefers-reduced-motion: reduce) { #waitleds::after { animation: none; opacity: 0; } }
 #waitbar { display: block; width: 100%; height: .45rem; accent-color: var(--green); margin-bottom: .5rem; }
 
+/* two ways to use it: a few plain choices, or every figure */
+body[data-mode="standard"] [data-for="expert"], body[data-mode="expert"] [data-for="standard"], body[data-mode="standard"][data-step="2"] #planview { display: none !important; }
+body[data-mode="standard"][data-step="3"] #planview { grid-column: 1 / -1; }
+body[data-mode="standard"][data-step="2"] .view.big { grid-column: 1 / -1; }
+#modes { display: inline-flex; } #modes button { border-radius: 0; } #modes button:first-child { border-radius: .35rem 0 0 .35rem; border-right: 0; } #modes button:last-child { border-radius: 0 .35rem .35rem 0; } #modes button[aria-pressed=true] { background: var(--green); border-color: var(--green); color: #fffaf0; font-weight: 600; }
+#own { margin: .5rem 1.2rem 0; padding: .4rem .7rem; background: var(--face); border: 1px solid var(--line); border-radius: .4rem; }
+
 /* the five steps */
 body[data-step="1"] [data-steps]:not([data-steps~="1"]), body[data-step="2"] [data-steps]:not([data-steps~="2"]), body[data-step="3"] [data-steps]:not([data-steps~="3"]), body[data-step="4"] [data-steps]:not([data-steps~="4"]), body[data-step="5"] [data-steps]:not([data-steps~="5"]) { display: none; }
 #steps { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; padding: .8rem 1.2rem 0; } #steps ol { display: flex; flex: 1; gap: .6rem; margin: 0; padding: 0; list-style: none; min-width: 0; } #steps li { flex: 1; min-width: 0; }
