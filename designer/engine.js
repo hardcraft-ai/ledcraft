@@ -316,7 +316,7 @@ function lay(input) {
   const o = complete(input), p = o.tank.outline, k = absorption(o.target.tint), pass = o.lamp.cover * o.lamp.optics;
   const fill = inset(p, Math.max(1, o.lamp.margin - 4, H.wall(o.housing))), house = o.board.build === 'panels' ? H.build(o, fill, inside, toEdge) : null;      // the frame no wider than the tank
   const on = {}, sheets = o.board.build === 'panels' ? split(fill, [o.board.width / 10, o.board.height / 10], inside) : null;
-  const clusters = sheets ? sheets.map(s => { const b = bounds(s.line); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; }) : o.positions || spots(o), notes = [], say = (level, text) => notes.push({ level, text });
+  const clusters = sheets ? sheets.map(s => { const b = bounds(s.line); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; }) : o.positions || spots(o), notes = [], say = (level, text, plain) => notes.push(plain ? { level, text, plain } : { level, text });      // plain: also for one who does not know LEDs
   const tiles = o.board.build === 'tiles', per = {};
   for (const c of o.channels) on[c] = emitterAt(o.set[c], o.drive.mA);
   const lit = grid(p, Math.max(2, Math.sqrt(area(p) / 500)));
@@ -386,7 +386,7 @@ function lay(input) {
   if (o.drive.driver === 'pwm') say('look', 'At 1 kHz a camera may see stripes. The other drivers keep the LED current steady or switch it faster.');
   if (o.channels.length > 8) say('bad', 'The firmware has eight channels.');
   if (target.min / target.mean < 0.4) say('look', `Uneven: the darkest place at the target depth has ${Math.round(100 * target.min / target.mean)} % of the mean. ${panels ? 'A' : 'More clusters, a'} wider lens or a higher lamp evens it.`);
-  if (top.max > 3 * o.target.par) say('look', `Just under the surface it is ${Math.round(top.max / o.target.par)} times as bright as at the target depth: mind what grows high up.`);
+  if (top.max > 3 * o.target.par) say('look', `Just under the surface it is ${Math.round(top.max / o.target.par)} times as bright as at the target depth: mind what grows high up.`, true);
   if (tone > 12) say('look', `Colours do not mix everywhere: a colour's share is up to ${tone.toFixed(0)} points off its mean. ${panels ? 'More LEDs at less current' : 'Closer clusters'} or a higher lamp helps.`);
   if (clusters.some(q => !inside(p, q[0], q[1]))) say('look', 'A cluster stands outside the tank.');
   const crowd = Math.max(...holds.map(h => h.length));
@@ -402,9 +402,9 @@ function lay(input) {
     if (modules(o) && warm.air > MODULE.air) say('look', `The air round the driver modules gets ${warm.air.toFixed(0)} °C at midday; they are meant for ${MODULE.air} °C at most. ${house && !house.fans.length ? 'A fan, or c' : 'C'}ooler air round the lamp.`);
     if (warm.full > 75) say('look', `With every LED full the boards would get ${warm.full.toFixed(0)} °C: the firmware dims from 60 °C on.`);
     if (house) {
-      if (house.hang === 'legs' && house.rest < 5) say('look', `The frame's lower edge would be ${(house.below / 10).toFixed(1)} cm under the LEDs, ${house.rest < 0 ? 'below' : 'on'} the edge of the glass: hang the lamp higher, ${Math.ceil(house.below / 10 + o.housing.rim + 0.5)} cm above the water or more.`);
-      if (house.frame.kind === 'aluminium' && house.lid.kind === 'aluminium') say('look', 'Frame and lid of metal leave the radio only the way down, through the shield: Wi-Fi and Bluetooth reach less far. Oak or a plywood lid lets them through.');
-      if (house.fans.length && warm.still > 60) say('look', `With the fan stopped the boards would get ${warm.still.toFixed(0)} °C at midday: the firmware notices and dims.`);
+      if (house.hang === 'legs' && house.rest < 5) say('look', `The frame's lower edge would be ${(house.below / 10).toFixed(1)} cm under the LEDs, ${house.rest < 0 ? 'below' : 'on'} the edge of the glass: hang the lamp higher, ${Math.ceil(house.below / 10 + o.housing.rim + 0.5)} cm above the water or more.`, true);
+      if (house.frame.kind === 'aluminium' && house.lid.kind === 'aluminium') say('look', 'Frame and lid of metal leave the radio only the way down, through the shield: Wi-Fi and Bluetooth reach less far. Oak or a plywood lid lets them through.', true);
+      if (house.fans.length && warm.still > 60) say('look', `With the fan stopped the boards would get ${warm.still.toFixed(0)} °C at midday: the firmware notices and dims.`, true);
     }
     const long = runs.reduce((s, r) => s + r.leds / most(o, on[r.channel].vf), 0) / runs.length;
     if (runs.length > 8 && long < 0.4) say('look', `${runs.length} driver modules with few LEDs each: every board drives its own. They cost more than the LEDs do. Fewer colours, or larger boards, take fewer.`);
