@@ -156,7 +156,7 @@ try {
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-control.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
   await run('document.querySelectorAll("#which input")[1].click()'); await shows('the other board', 'LED', 3);
   if (process.env.SHOT) { await rest(3000); writeFileSync(process.env.SHOT + '-leds.png', Buffer.from((await send('Page.captureScreenshot', { captureBeyondViewport: true })).result.data, 'base64')); }
-  await run('document.querySelector("[data-get=all]").click()'); await until('the ZIP', 'Object.keys(saved).includes("Nano-ra-f.zip")');
+  await run('document.querySelector("[data-get=all]").click()'); await until('the ZIP', 'Object.keys(saved).includes("Nano-ra-f.zip")', 180);      // slow without a graphics card: a minute was too short twice
   await run('document.querySelector("[data-get=board]").click()'); await until('the board', 'Object.keys(saved).includes("Nano-ra-f-board.zip")');
   await run('document.querySelector("[data-get=skills]").click()'); await until('the skills', 'Object.keys(saved).includes("Nano-ra-f-skills.zip")');
   const kept = await design();

@@ -33,7 +33,8 @@ the parts, the setting up and what it does. The lamp works without it.
 
 ## Good to know
 
-- The cable in the camera's box does not fit a Zero: buy the one with 22 and 15 ways.
+- The cable in the camera's box does not fit a Zero: buy the one with 22 and 15 ways. On a Raspberry Pi 3 it fits.
+- No Zero 2 W to be had? A Raspberry Pi 3 Model B has the same processor and runs the same program. It is larger, so its box is too.
 - The camera asks the lamp whether it is dark; it never steers it.
 - Pictures stay at home: nothing is sent anywhere unless you tell it to, and then a line of text only.
 `;
